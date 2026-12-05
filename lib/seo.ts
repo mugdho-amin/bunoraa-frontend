@@ -758,6 +758,9 @@ export function buildProductSchema(product: ProductDetail) {
       stripHtml(product.short_description) ||
       stripHtml(product.description) ||
       undefined,
+    // Meta reads productID as the item's retailer id; keep it equal to the
+    // pixel content_ids and the catalog feed id (the product UUID).
+    productID: product.id,
     sku: product.sku || undefined,
     mpn: product.sku || undefined,
     image: images.length ? images.map((image) => absoluteUrl(image)) : undefined,

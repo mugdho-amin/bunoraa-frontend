@@ -935,7 +935,7 @@ export function ProductDetailClient({
   }, [product.id, product.is_in_stock, variants]);
 
   React.useEffect(() => {
-    const contentId = getMetaContentId(product.id, product.sku);
+    const contentId = getMetaContentId(product.id);
     const value = toNumber(product.current_price || product.price);
     trackMetaPixel("ViewContent", {
       content_ids: [contentId],
@@ -945,7 +945,7 @@ export function ProductDetailClient({
       currency: product.currency || "BDT",
       ...(value !== null ? { value } : {}),
     });
-  }, [product.id, product.sku, product.name, product.current_price, product.price, product.currency]);
+  }, [product.id, product.name, product.current_price, product.price, product.currency]);
 
   const handleOptionSelect = (groupSlug: string, value: string) => {
     const nextSelection: VariantOptionMap = { [groupSlug]: value };

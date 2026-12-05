@@ -15,7 +15,7 @@ import { useUiMessages } from "@/components/i18n/useUiMessages";
 import { apiFetch } from "@/lib/api";
 import { formatAddressLine } from "@/lib/address";
 import type { OrderDetail } from "@/lib/types";
-import { getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
+import { getMetaContentId, getMetaPurchaseEventId, isMetaPurchaseReady, trackMetaPixel } from "@/lib/metaPixel";
 import { parseMoney } from "@/lib/money";
 
 async function fetchOrder(orderId: string, accessToken?: string | null) {
@@ -60,11 +60,20 @@ function SuccessContent() {
     queryKey: ["orders", orderId, accessToken || ""],
     queryFn: () => fetchOrder(orderId as string, accessToken),
     enabled: Boolean(orderId && (hasToken || accessToken)),
+    // A gateway's payment confirmation can arrive just after the redirect:
+    // re-check for about 30 seconds while the payment is still pending.
+    refetchInterval: (query) => {
+      const order = query.state.data;
+      if (!order || isMetaPurchaseReady(order) || order.payment_status !== "pending") return false;
+      return query.state.dataUpdateCount < 8 ? 4000 : false;
+    },
   });
 
   React.useEffect(() => {
     const order = orderQuery.data;
     if (!order?.id) return;
+    // Unpaid gateway orders are not purchases (the backend reports them once paid).
+    if (!isMetaPurchaseReady(order)) return;
 
     const purchaseKey = `meta-purchase:${order.id}`;
     try {
@@ -73,11 +82,14 @@ function SuccessContent() {
       // Track the purchase even if browser storage is unavailable.
     }
 
-    const contents = (order.items || []).map((item) => ({
-      id: getMetaContentId(item.bundle_id || item.id, item.product_sku),
-      quantity: item.quantity,
-      item_price: parseMoney(item.unit_price) ?? undefined,
-    }));
+    // Same ids as the catalog feed: product UUID, or bundle UUID for bundles.
+    const contents = (order.items || [])
+      .map((item) => ({
+        id: getMetaContentId(item.product_id, item.bundle_id),
+        quantity: item.quantity,
+        item_price: parseMoney(item.unit_price) ?? undefined,
+      }))
+      .filter((item) => item.id);
     const value = parseMoney(order.total);
 
     trackMetaPixel("Purchase", {
@@ -87,7 +99,7 @@ function SuccessContent() {
       num_items: order.item_count || contents.reduce((sum, item) => sum + item.quantity, 0),
       currency: order.currency || siteSettings?.currency || "BDT",
       ...(value !== null ? { value } : {}),
-    });
+    }, getMetaPurchaseEventId(order.id));
 
     try {
       window.localStorage.setItem(purchaseKey, "1");

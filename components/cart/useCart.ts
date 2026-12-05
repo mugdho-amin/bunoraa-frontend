@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import type { Cart, CartSummary } from "@/lib/types";
 import { parseMoney } from "@/lib/money";
-import { trackMetaPixel } from "@/lib/metaPixel";
+import { getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
 
 type AddItemInput = {
   productId: string;
@@ -168,10 +168,11 @@ export function useCart(options?: UseCartOptions) {
       );
       const quantity = variables.quantity ?? 1;
       const unitPrice = parseMoney(addedItem?.unit_price);
+      const contentId = getMetaContentId(variables.productId);
       trackMetaPixel("AddToCart", {
-        content_ids: [variables.productId],
+        content_ids: [contentId],
         content_type: "product",
-        contents: [{ id: variables.productId, quantity }],
+        contents: [{ id: contentId, quantity }],
         ...(addedItem?.product_name ? { content_name: addedItem.product_name } : {}),
         ...(unitPrice !== null
           ? { value: unitPrice * quantity, currency: nextCart?.currency || "BDT" }
@@ -231,10 +232,11 @@ export function useCart(options?: UseCartOptions) {
       const addedItem = nextCart?.items.find((item) => item.bundle_id === variables.bundleId);
       const quantity = variables.quantity ?? 1;
       const unitPrice = parseMoney(addedItem?.unit_price);
+      const bundleContentId = getMetaContentId(null, variables.bundleId);
       trackMetaPixel("AddToCart", {
-        content_ids: [variables.bundleId],
+        content_ids: [bundleContentId],
         content_type: "product",
-        contents: [{ id: variables.bundleId, quantity }],
+        contents: [{ id: bundleContentId, quantity }],
         ...(addedItem?.bundle_name ? { content_name: addedItem.bundle_name } : {}),
         ...(unitPrice !== null
           ? { value: unitPrice * quantity, currency: nextCart?.currency || "BDT" }

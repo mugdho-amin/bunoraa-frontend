@@ -2,7 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { parseMoney } from "@/lib/money";
-import { getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
+import { getMetaBrowserIds, getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
 import type {
   Cart,
   CartSummary,
@@ -183,14 +183,15 @@ export function useCheckoutData(options?: {
     if (!enabled || hasTrackedInitiateCheckout.current || !cart?.items?.length) return;
 
     hasTrackedInitiateCheckout.current = true;
-    const contents = cart.items.map((item) => ({
-      id: getMetaContentId(
-        item.cart_item_type === "bundle" ? item.bundle_id : item.product_id,
-        undefined
-      ) || item.id,
-      quantity: item.quantity,
-      item_price: parseMoney(item.unit_price) ?? undefined,
-    }));
+    const contents = cart.items
+      .map((item) => ({
+        id: item.cart_item_type === "bundle"
+          ? getMetaContentId(null, item.bundle_id)
+          : getMetaContentId(item.product_id),
+        quantity: item.quantity,
+        item_price: parseMoney(item.unit_price) ?? undefined,
+      }))
+      .filter((item) => item.id);
     const contentIds = contents.map((item) => item.id);
     const value = parseMoney(cartSummaryQuery.data?.subtotal || cart.subtotal);
 
@@ -381,7 +382,7 @@ export function useCheckoutData(options?: {
       }
       return apiFetch("/commerce/checkout/complete/", {
         method: "POST",
-        body: payload,
+        body: { ...getMetaBrowserIds(), ...(payload || {}) },
         allowGuest: true,
         headers: idempotencyKey
           ? { "Idempotency-Key": idempotencyKey }

@@ -550,6 +550,8 @@ export type Country = {
 
 export type OrderItem = {
   id: string;
+  product_id?: string | null;
+  variant_id?: string | null;
   product_name: string;
   product_sku?: string | null;
   variant_name?: string | null;
