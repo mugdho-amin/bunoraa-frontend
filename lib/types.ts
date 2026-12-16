@@ -9,6 +9,8 @@ export type ApiPagination = {
 
 export type ApiMeta = {
   pagination?: ApiPagination;
+  /** Event id of a Conversions API event the backend queued (e.g. a Lead), for pixel deduplication. */
+  meta_event_id?: string;
 } | null;
 
 export type ApiResponse<T> = {

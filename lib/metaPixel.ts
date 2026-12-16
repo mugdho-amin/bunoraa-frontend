@@ -60,6 +60,19 @@ export function getMetaPurchaseEventId(orderId: string): string {
   return `purchase-${orderId}`;
 }
 
+/**
+ * Browser Lead for a contact form or newsletter signup. `eventId` is the
+ * `meta.meta_event_id` the backend returned for the Conversions API Lead
+ * (`lead-<record uuid>`), so Meta counts the lead once. Without it the pixel
+ * still fires, undeduplicated.
+ */
+export function trackMetaLead(
+  leadSource: "contact_form" | "newsletter",
+  eventId?: string | null
+) {
+  trackMetaPixel("Lead", { content_name: leadSource }, eventId || undefined);
+}
+
 function readCookie(name: string): string {
   if (typeof document === "undefined") return "";
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -67,8 +80,8 @@ function readCookie(name: string): string {
 }
 
 /**
- * The pixel's browser identifiers, sent with checkout completion so the
- * backend's Conversions API event can be matched to this browser.
+ * The pixel's browser identifiers, sent with checkout, contact and newsletter
+ * submissions so the backend's Conversions API event can be matched to this browser.
  */
 export function getMetaBrowserIds(): { meta_fbp?: string; meta_fbc?: string } {
   const fbp = readCookie("_fbp");

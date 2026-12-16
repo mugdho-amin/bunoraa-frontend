@@ -3,6 +3,7 @@
 import * as React from "react";
 import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
+import { getMetaBrowserIds, trackMetaLead } from "@/lib/metaPixel";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -28,10 +29,11 @@ export function FooterNewsletter() {
     setStatus("loading");
     setMessage(null);
     try {
-      await apiFetch("/cms/subscribers/", {
+      const response = await apiFetch("/cms/subscribers/", {
         method: "POST",
-        body: { email: trimmed },
+        body: { email: trimmed, ...getMetaBrowserIds() },
       });
+      trackMetaLead("newsletter", response.meta?.meta_event_id);
       setStatus("success");
       setMessage("Thanks for subscribing. Watch your inbox for updates.");
       setEmail("");

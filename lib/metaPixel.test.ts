@@ -4,6 +4,7 @@ import {
   getMetaContentId,
   getMetaPurchaseEventId,
   isMetaPurchaseReady,
+  trackMetaLead,
   trackMetaPixel,
 } from "@/lib/metaPixel";
 
@@ -40,6 +41,16 @@ describe("meta pixel helpers", () => {
     expect(isMetaPurchaseReady({ payment_method: "bkash", payment_status: "pending" })).toBe(false);
     expect(isMetaPurchaseReady({ payment_method: "sslcommerz", payment_status: "succeeded" })).toBe(true);
     expect(isMetaPurchaseReady({ payment_method: "cod", status: "cancelled" })).toBe(false);
+  });
+
+  it("sends Lead with the backend's event id, and still fires without one", () => {
+    const fbq = vi.fn();
+    window.fbq = fbq;
+    trackMetaLead("newsletter", "lead-abc");
+    expect(fbq).toHaveBeenCalledWith("track", "Lead", { content_name: "newsletter" }, { eventID: "lead-abc" });
+
+    trackMetaLead("contact_form", undefined);
+    expect(fbq).toHaveBeenLastCalledWith("track", "Lead", { content_name: "contact_form" });
   });
 
   it("reads the _fbp cookie for the Conversions API", () => {

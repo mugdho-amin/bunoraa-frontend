@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { trackMetaPixel } from "@/lib/metaPixel";
+import { getMetaBrowserIds, trackMetaLead, trackMetaPixel } from "@/lib/metaPixel";
 
 export function ContactPageClient() {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bunoraa.com").replace(
@@ -41,11 +41,12 @@ export function ContactPageClient() {
     setStatus(null);
     setIsSubmitting(true);
     try {
-      await apiFetch("/cms/contact/", {
+      const response = await apiFetch("/cms/contact/", {
         method: "POST",
-        body: form,
+        body: { ...form, ...getMetaBrowserIds() },
       });
       trackMetaPixel("Contact", { content_name: "contact_form" });
+      trackMetaLead("contact_form", response.meta?.meta_event_id);
       setStatus({ tone: "success", message: "Message sent. We will get back to you soon." });
       setForm({ name: "", email: "", phone: "", subject: "", message: "" });
     } catch (error) {
