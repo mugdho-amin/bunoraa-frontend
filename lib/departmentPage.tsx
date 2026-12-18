@@ -31,6 +31,9 @@ async function getProduct(slug: string) {
   try {
     const response = await apiFetch<ProductDetail>(`/catalog/products/${slug}/`, {
       headers: await getServerLocaleHeaders(),
+      // Cache in the Next data cache; the backend revalidates the "products"
+      // tag on every product save, so this only absorbs repeat renders.
+      next: { revalidate: 60, tags: ["products"] },
       suppressError: true,
       suppressErrorStatus: [404],
     });
@@ -46,7 +49,11 @@ async function getProduct(slug: string) {
 async function getRelated(slug: string) {
   const response = await apiFetch<ProductListItem[]>(
     `/catalog/products/${slug}/related/`,
-    { params: { limit: 8 }, headers: await getServerLocaleHeaders() }
+    {
+      params: { limit: 8 },
+      headers: await getServerLocaleHeaders(),
+      next: { revalidate: 300, tags: ["products"] },
+    }
   );
   return response.data;
 }

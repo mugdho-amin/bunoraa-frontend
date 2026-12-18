@@ -58,3 +58,42 @@ describe("API proxy route", () => {
     expect(response.headers.get("set-cookie")).toContain("sessionid=next-session");
   });
 });
+
+describe("API proxy route internal key", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("adds the internal key and real client IP only when the key is configured", async () => {
+    vi.stubEnv("NEXT_INTERNAL_API_BASE_URL", "https://api.example.test/api/v1");
+    vi.stubEnv("BUNORAA_INTERNAL_API_KEY", "s3cret");
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const request = new NextRequest("https://bunoraa.test/api/v1/catalog/products/", {
+      method: "POST",
+      headers: { "x-forwarded-for": "198.51.100.9, 10.0.0.1" },
+      body: "{}",
+    });
+    await POST(request);
+
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-bunoraa-internal-key"]).toBe("s3cret");
+    expect(headers["x-bunoraa-client-ip"]).toBe("198.51.100.9");
+  });
+
+  it("sends no internal headers when the key is not set", async () => {
+    vi.stubEnv("NEXT_INTERNAL_API_BASE_URL", "https://api.example.test/api/v1");
+    vi.stubEnv("BUNORAA_INTERNAL_API_KEY", "");
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await POST(new NextRequest("https://bunoraa.test/api/v1/catalog/products/", { method: "POST", body: "{}" }));
+
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-bunoraa-internal-key"]).toBeUndefined();
+  });
+});

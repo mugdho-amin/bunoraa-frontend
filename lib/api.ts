@@ -37,6 +37,28 @@ const DEFAULT_FETCH_TIMEOUT = IS_PRODUCTION_BUILD ? 8000 : 30000;
 
 let pendingRefresh: Promise<string | null> | null = null;
 
+// Server-only shared secret (never NEXT_PUBLIC_). Lets the backend recognise
+// our own server renders so they are not rate-limited as one anonymous IP.
+function getInternalApiHeaders(): Record<string, string> {
+  if (typeof window !== "undefined") return {};
+  const key = (process.env.BUNORAA_INTERNAL_API_KEY || "").trim();
+  return key ? { "X-Bunoraa-Internal-Key": key } : {};
+}
+
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelayFor(response: Response | null, attempt: number) {
+  const retryAfter = Number(response?.headers.get("retry-after"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1000, 2000);
+  }
+  return 300 * (attempt + 1);
+}
+
 function ensureTrailingSlash(path: string) {
   if (!path.endsWith("/")) {
     return `${path}/`;
@@ -395,6 +417,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...localeHeaders,
+      ...getInternalApiHeaders(),
       ...headers,
     },
     credentials: "include",
@@ -412,11 +435,24 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     init.next = next;
   }
 
-  const controller = new AbortController();
-  const timeoutTimer = setTimeout(() => controller.abort(), timeout);
-  
-  const response = await fetch(url, init);
-  clearTimeout(timeoutTimer);
+  // Server renders retry transient upstream failures (cold starts, rate
+  // limits, gateway errors) so one blip does not blank a product page.
+  const isServer = typeof window === "undefined";
+  const maxRetries =
+    options.retries ?? (isServer && method === "GET" && !IS_PRODUCTION_BUILD ? 2 : 0);
+
+  let response: Response;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      response = await fetch(url, init);
+    } catch (error) {
+      if (attempt >= maxRetries || combinedSignal?.aborted) throw error;
+      await sleep(retryDelayFor(null, attempt));
+      continue;
+    }
+    if (!RETRYABLE_STATUSES.has(response.status) || attempt >= maxRetries) break;
+    await sleep(retryDelayFor(response, attempt));
+  }
 
   const json = await parseJsonSafe(response);
 

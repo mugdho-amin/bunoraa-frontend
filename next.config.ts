@@ -157,6 +157,16 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One canonical host: www served a full duplicate copy of the site.
+      ...["/", "/:path+/", "/:path+"].map((source) => ({
+        source,
+        has: [{ type: "host" as const, value: "www.bunoraa.com" }],
+        destination: `https://bunoraa.com${source}`,
+        permanent: true,
+      })),
+      // The page itself only calls redirect(), which after streaming starts
+      // becomes a 200 with a canonical to "/". Redirect at the edge instead.
+      { source: "/preorders/categories/", destination: "/preorders/", permanent: true },
       { source: "/catalog", destination: "/", permanent: true },
       { source: "/catalog/", destination: "/", permanent: true },
       { source: "/catalog/products/:path*", destination: "/products/:path*", permanent: true },

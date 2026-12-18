@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 import { normalizeCategorySlugPath } from "@/lib/categoryPaths";
 import { logger } from "@/lib/logger";
 
@@ -24,7 +24,10 @@ const getCategoryTree = cache(async (): Promise<CategoryTreeNode[]> => {
     return Array.isArray(response.data) ? response.data : [];
   } catch (e) {
     logger.error("getCategoryTree fetch failed", e);
-    return [];
+    if (e instanceof ApiError && e.status === 404) return [];
+    // Do not pretend the category is missing when the backend is down: that
+    // used to turn /women/, /kids/ and /home-decor/ into noindex soft-404s.
+    throw new Error("Category tree unavailable", { cause: e });
   }
 });
 
@@ -66,7 +69,8 @@ const getPublishedPageSlugs = cache(async (): Promise<Set<string>> => {
     );
   } catch (e) {
     logger.error("getPublishedPageSlugs fetch failed", e);
-    return new Set<string>();
+    if (e instanceof ApiError && e.status === 404) return new Set<string>();
+    throw new Error("CMS page list unavailable", { cause: e });
   }
 });
 

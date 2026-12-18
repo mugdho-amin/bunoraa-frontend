@@ -49,11 +49,25 @@ const ALLOWED_FORWARD_HEADERS = [
   "x-requested-with",
 ];
 
-function buildProxyHeaders(request: NextRequest): HeadersInit {
-  const headers: HeadersInit = {};
+// Vercel overwrites x-forwarded-for / x-real-ip with the connecting client's
+// address, so the first entry here is the real visitor, not a spoofed value.
+function getClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for") || "";
+  const first = forwarded.split(",")[0]?.trim();
+  return first || request.headers.get("x-real-ip")?.trim() || "";
+}
+
+function buildProxyHeaders(request: NextRequest): Record<string, string> {
+  const headers: Record<string, string> = {};
   for (const key of ALLOWED_FORWARD_HEADERS) {
     const value = request.headers.get(key);
     if (value) headers[key] = value;
+  }
+  const internalKey = (process.env.BUNORAA_INTERNAL_API_KEY || "").trim();
+  if (internalKey) {
+    headers["x-bunoraa-internal-key"] = internalKey;
+    const clientIp = getClientIp(request);
+    if (clientIp) headers["x-bunoraa-client-ip"] = clientIp;
   }
   return headers;
 }

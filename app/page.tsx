@@ -20,7 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const description =
     siteSettings?.site_description?.trim() ||
     "Discover hand-embroidered fashion and home decor at Bunoraa — kurtis, co-ord sets, dresses and cushions hand-stitched by Bangladeshi artisans. Your cloth, your choice.";
-  return buildPageMetadata({ title: "Curated Products and Artisan Collections | Bunoraa", description, path: "/", keywords: HOME_KEYWORDS, lang: "en" });
+  const metadata = buildPageMetadata({ title: "Curated Products and Artisan Collections | Bunoraa", description, path: "/", keywords: HOME_KEYWORDS, lang: "en" });
+  // The root layout's "%s | Bunoraa" template does not apply to the root page
+  // itself, so the homepage was the only page without the brand in its title.
+  return { ...metadata, title: { absolute: "Bunoraa | Hand-Embroidered Fashion & Artisan Home Decor" } };
 }
 
 const DEFAULT_HOMEPAGE_DATA: HomepageData = { featured_products: [], new_arrivals: [], bestsellers: [], on_sale: [], featured_categories: [], category_bands: [], collections: [], spotlights: [], show_by_categories: [] };
