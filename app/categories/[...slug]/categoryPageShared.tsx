@@ -289,7 +289,7 @@ export async function renderCategoryPageForPath(
         ) : null}
 
         {/* Content Section */}
-        <div className={cn("grid gap-6", showFilters ? "lg:grid-cols-[auto_1fr]" : "grid-cols-1")}>
+        <div className={cn(showFilters && "lg:flex")}>
           {showFilters && (
             <FilterSidebar>
               <FilterPanel
@@ -302,7 +302,7 @@ export async function renderCategoryPageForPath(
             </FilterSidebar>
           )}
 
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 flex-1 space-y-6">
             <AppliedFilters variant="minimal" />
             
             <div className="relative">

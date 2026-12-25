@@ -66,7 +66,7 @@ export async function ProductsPageContent({ searchParams }: { searchParams: Sear
         <div
           className={
             showFilters
-              ? "grid gap-6 lg:mt-8 lg:grid-cols-[auto_1fr]"
+              ? "lg:mt-8 lg:flex"
               : "mt-4 grid gap-6 lg:mt-8"
           }
         >
@@ -75,7 +75,7 @@ export async function ProductsPageContent({ searchParams }: { searchParams: Sear
               <FilterPanel filters={filterData} productCount={totalCount} />
             </FilterSidebar>
           )}
-          <div className="min-w-0 space-y-5 sm:space-y-6 -mx-[var(--page-gutter)] px-[var(--page-gutter)] lg:mx-0 lg:px-0">
+          <div className="min-w-0 flex-1 space-y-5 sm:space-y-6 -mx-[var(--page-gutter)] px-[var(--page-gutter)] lg:mx-0 lg:px-0">
             <AppliedFilters variant="minimal" />
             <ProductGridWithSearch
               endpoint="/catalog/products/"
