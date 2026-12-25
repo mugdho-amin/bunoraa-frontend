@@ -1,50 +1,117 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ChevronRight } from "lucide-react";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { getDepartments, getLatestProducts, type Department } from "@/lib/storefrontFallback";
+import { normalizeCategorySlugPath } from "@/lib/categoryPaths";
 import { apiFetch } from "@/lib/api";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildCollectionPage, buildItemList } from "@/lib/seo";
 import { buildCategoryPath } from "@/lib/categoryPaths";
 import { getTranslations } from "@/lib/i18n.server";
+import { asArray } from "@/lib/array";
+import { logger } from "@/lib/logger";
 
-type Category = { id: string; name: string; slug: string; slug_path?: string | null; path?: string; image?: string | null; icon?: string | null; product_count?: number };
+type Category = Department & { product_count?: number | null };
 
-async function getCategories() { const response = await apiFetch<Category[]>("/catalog/categories/", { params: { parent_id: "null", has_products: true } }); return response.data; }
+async function getCategories(): Promise<Category[]> {
+  try {
+    const response = await apiFetch<Category[]>("/catalog/categories/", { params: { parent_id: "null", has_products: true } });
+    const categories = asArray<Category>(response.data);
+    if (categories.length) return categories;
+  } catch (error) {
+    logger.error("categories page fetch failed", error);
+  }
+  return getDepartments();
+}
 
 export async function CategoriesPageContent() {
   const { t } = await getTranslations();
-  const categories = await getCategories();
-  if (!categories?.length) {
-    return <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-6"><h1 className="text-2xl font-bold text-muted-foreground uppercase tracking-widest">{t("common.search.no_results")}</h1><Link href="/" className="mt-4 text-primary underline underline-offset-4 font-bold uppercase text-xs tracking-widest">{t("common.error.go_home")}</Link></div>;
+  const [categories, products] = await Promise.all([getCategories(), getLatestProducts()]);
+  if (!categories.length) {
+    return (
+      <div className="page-shell flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("common.header.categories")}</h1>
+        <p className="mt-2 text-muted-foreground">We could not load the categories.</p>
+        <Link href="/products/" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground">
+          See all products
+        </Link>
+      </div>
+    );
   }
+  // First available photo of a product stands in for a missing category photo.
+  const photoFor = (category: Category) => {
+    if (category.image) return category.image;
+    const match = products.find(
+      (product) =>
+        product.primary_image &&
+        normalizeCategorySlugPath(product.primary_category_slug_path).split("/")[0] === category.slug
+    );
+    return (match?.primary_image as string | null | undefined) || null;
+  };
   const listId = "/categories/#itemlist";
   const list = buildItemList(categories.map((category) => ({ name: category.name, url: buildCategoryPath(category.slug_path || category.slug), image: category.image || undefined, description: undefined })), t("common.header.categories") || "Categories", listId);
   const collectionPage = buildCollectionPage({ name: t("common.header.categories") || "Categories", description: "Browse Bunoraa product categories.", url: "/categories/", itemListId: listId });
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-white">
-      <div className="mx-auto w-full max-w-6xl px-[var(--page-gutter)] py-16 lg:py-24">
-        <div className="mb-12 text-center sm:text-left animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary bg-primary/5 px-3 py-1.5 rounded-full inline-block mb-4">{t("common.search.explore_categories")}</span>
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl lg:text-6xl text-foreground/90">{t("common.header.categories")}</h1>
-          <p className="mt-4 text-lg text-muted-foreground max-w-2xl leading-relaxed">Discover our meticulously crafted artisans products, organized by style and purpose.</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {categories.map((category, index) => (
-            <Link key={category.id} href={buildCategoryPath(category.slug_path || category.slug)} className="group relative flex flex-col overflow-hidden rounded-3xl border border-border/70 bg-card/90 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-primary/5">
-              <div className="relative aspect-[16/10] w-full overflow-hidden">
-                <Image src={category.image || "/placeholder-category.svg"} alt={category.name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-all duration-500 group-hover:scale-105" priority={index < 3} loading={index < 3 ? undefined : "lazy"} decoding="async" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/15 to-transparent" />
-              </div>
-              <div className="relative flex items-center justify-between px-4 sm:px-5 py-4">
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground/90">{category.name}</h2>
-                <div className="flex items-center gap-2">
-                  {typeof category.product_count === "number" ? <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{category.product_count} items</span> : null}
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary transition-all duration-300 group-hover:bg-primary group-hover:text-white text-sm font-bold">&rarr;</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="page-shell py-4 sm:py-8 lg:py-12">
+        <h1 className="mb-4 text-2xl font-semibold tracking-tight sm:mb-6 sm:text-3xl lg:text-4xl">
+          {t("common.header.categories")}
+        </h1>
+        <ul className="grid gap-3 md:grid-cols-2 lg:gap-5 xl:grid-cols-3">
+          {categories.map((category) => {
+            const href = buildCategoryPath(category.slug_path || category.slug);
+            const children = asArray<Department>(category.children).slice(0, 8);
+            return (
+              <li key={category.id} className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+                <Link href={href} prefetch={false} className="group flex items-center gap-4 p-3 transition-colors hover:bg-muted/50">
+                  <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+                    <SafeImage
+                      src={photoFor(category)}
+                      alt=""
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                      fallback={
+                        <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 to-accent/20 text-2xl font-semibold text-primary" aria-hidden="true">
+                          {category.name.charAt(0)}
+                        </span>
+                      }
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg font-semibold tracking-tight">{category.name}</span>
+                    {typeof category.product_count === "number" && category.product_count > 0 ? (
+                      <span className="block text-sm text-muted-foreground">{category.product_count} items</span>
+                    ) : null}
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </Link>
+                {children.length ? (
+                  <ul className="scroll-row gap-2 px-3 pb-3" aria-label={`${category.name} subcategories`}>
+                    {children.map((child) => (
+                      <li key={child.id}>
+                        <Link
+                          href={buildCategoryPath(child.slug_path || `${category.slug_path || category.slug}/${child.slug}`)}
+                          prefetch={false}
+                          className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-muted px-4 text-sm font-medium transition-colors hover:text-primary"
+                        >
+                          {child.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <Link
+          href="/products/"
+          className="pressable mt-4 flex min-h-12 items-center justify-center rounded-full border border-border bg-card px-6 text-base font-semibold transition-colors hover:border-primary/50 hover:text-primary sm:mt-6 sm:inline-flex"
+        >
+          See all products
+        </Link>
       </div>
       <JsonLd data={[collectionPage, list]} />
     </div>

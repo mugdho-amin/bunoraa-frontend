@@ -53,7 +53,7 @@ export function SectionHeading({
           href={href}
           prefetch={false}
           className={cn(
-            "group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-foreground shadow-xs transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary sm:px-3.5 sm:text-sm sm:font-medium sm:normal-case sm:tracking-normal",
+            "group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3 py-2 text-sm font-medium text-foreground shadow-xs transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary sm:px-3.5",
             align === "center" && "self-center"
           )}
         >

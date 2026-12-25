@@ -26,26 +26,25 @@ export function MobileFilterSortBar({
   className,
 }: MobileFilterSortBarProps) {
   return (
-    <div className={cn("w-full lg:hidden", className)}>
-      <div className="flex items-center justify-between gap-1.5 p-0">
-        <div className="flex-1 flex justify-start">
-          <FilterDrawer
-            filters={filters}
-            facets={facets}
-            categories={categories}
-            productCount={productCount}
-            currentCategoryPath={currentCategoryPath}
-            className="w-full sm:w-auto"
-          />
+    <div
+      className={cn(
+        "sticky top-[var(--mobile-header-offset)] z-30 -mx-[var(--page-gutter)] mb-4 border-y border-border/60 bg-background/95 px-[var(--page-gutter)] backdrop-blur-xl transition-[top] duration-300 lg:hidden",
+        className
+      )}
+    >
+      <div className="flex items-center gap-2 py-2">
+        <FilterDrawer
+          filters={filters}
+          facets={facets}
+          categories={categories}
+          productCount={productCount}
+          currentCategoryPath={currentCategoryPath}
+          className="flex-1"
+        />
+        <div className="flex-1">
+          <SortMenu variant="drawer" className="w-full" />
         </div>
-        
-        <div className="flex-none flex justify-center">
-           <ViewToggle className="border-none bg-transparent shadow-none" />
-        </div>
-
-        <div className="flex-1 flex justify-end">
-          <SortMenu variant="drawer" className="w-full sm:w-auto" />
-        </div>
+        <ViewToggle className="shrink-0 p-0" />
       </div>
     </div>
   );

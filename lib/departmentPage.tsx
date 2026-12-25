@@ -1,3 +1,4 @@
+import { sortInStockFirst } from "@/lib/storefrontFallback";
 import "server-only";
 
 import type { Metadata } from "next";
@@ -120,7 +121,7 @@ export async function departmentPage(
   if (!product) {
     notFound();
   }
-  const relatedProducts = await getRelated(productSlug).catch(() => []);
+  const relatedProducts = sortInStockFirst(await getRelated(productSlug).catch(() => []));
 
   const canonicalPath = buildProductPath(product);
 
@@ -137,7 +138,7 @@ export async function departmentPage(
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-6xl px-3 sm:px-5 py-12">
+      <div className="mx-auto w-full max-w-6xl px-[var(--page-gutter)] pb-10 sm:py-10">
         <ProductDetailClient product={product} relatedProducts={relatedProducts} />
       </div>
       <JsonLd data={jsonLd} />

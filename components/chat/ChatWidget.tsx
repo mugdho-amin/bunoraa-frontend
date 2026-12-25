@@ -347,13 +347,15 @@ export function ChatWidget() {
   return (
     <>
       {!open ? (
-        <div className="chat-widget-mobile-closed-offset fixed bottom-6 right-4 z-50 sm:bottom-8 sm:right-6">
+        <div className="chat-widget-mobile-closed-offset fixed bottom-6 right-3 z-40 sm:right-6">
           <button
             type="button"
-            className="rounded-full bg-primary px-4 py-2 text-sm text-white shadow-lg"
+            className="pressable flex h-12 w-12 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-lg lg:w-auto lg:gap-2 lg:px-5"
             onClick={() => setOpen(true)}
+            aria-label="Open support chat"
           >
-            Chat
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            <span className="hidden lg:inline">Chat</span>
           </button>
         </div>
       ) : null}

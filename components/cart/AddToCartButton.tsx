@@ -28,22 +28,13 @@ export function AddToCartButton({
   const { push } = useToast();
   const { t } = useUiMessages("cart");
 
-  const resolveMessage = React.useCallback((response: unknown, fallback: string) => {
-    if (response && typeof response === "object" && "message" in response) {
-      const message = String((response as { message?: string }).message || "").trim();
-      if (message && message.toLowerCase() !== "ok") return message;
-    }
-    return fallback;
-  }, []);
-
   const hasCustomization = customizationData && Object.keys(customizationData).length > 0;
 
   const handleClick = React.useCallback(async () => {
     try {
-      const response = await addItem.mutateAsync({ productId, quantity, variantId, customizationData: hasCustomization ? customizationData : undefined });
-      push(resolveMessage(response, t("added_to_bag", "Added to bag.")), "success");
-      // A product detail page should confirm success in context.  The header
-      // owns the drawer, so use a small browser event rather than coupling
+      await addItem.mutateAsync({ productId, quantity, variantId, customizationData: hasCustomization ? customizationData : undefined });
+      // The bag drawer opens as the confirmation; a toast would cover its first
+      // item on a phone. The header owns the drawer, so use a small browser event rather than coupling
       // every product card to layout state.
       window.dispatchEvent(new CustomEvent("bunoraa:cart-added"));
     } catch (error) {
@@ -58,7 +49,7 @@ export function AddToCartButton({
       }
       push(t("add_failed", "Could not add to bag."), "error");
     }
-  }, [addItem, productId, quantity, resolveMessage, push, t, variantId, customizationData, hasCustomization]);
+  }, [addItem, productId, quantity, push, t, variantId, customizationData, hasCustomization]);
 
   return (
     <Button

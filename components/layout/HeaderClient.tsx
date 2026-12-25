@@ -32,6 +32,7 @@ import { useWishlist } from "@/components/wishlist/useWishlist";
 import { useNotifications } from "@/components/notifications/useNotifications";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useUiMessages } from "@/components/i18n/useUiMessages";
+import { OPEN_CART_EVENT } from "@/lib/appNav";
 
 const CartDrawer = dynamic(
   () => import("@/components/cart/CartDrawer").then((mod) => mod.CartDrawer),
@@ -145,9 +146,13 @@ export function HeaderClient() {
     if (typeof window === "undefined") return;
     const key = "cart_prompt_shown";
     if (window.sessionStorage.getItem(key)) return;
+    // Phones and tablets show the count on the tab bar; there the toast only covers the page.
+    if (window.matchMedia("(max-width: 1023px)").matches) return;
+    // Pointless on the bag and checkout pages: the items are already in view.
+    if (/^\/(cart|checkout)\//.test(`${pathname}/`)) return;
     push(t("items_waiting_notice", "You have items waiting in your bag."), "info");
     window.sessionStorage.setItem(key, "true");
-  }, [count, mounted, push, t]);
+  }, [count, mounted, pathname, push, t]);
 
   // Removed auto-close logic to allow CartDrawer to show empty state like Etsy/Aarong
 
@@ -176,9 +181,13 @@ export function HeaderClient() {
   }, [pathname]);
 
   React.useEffect(() => {
-    const openCartAfterAdd = () => setOpen(true);
-    window.addEventListener("bunoraa:cart-added", openCartAfterAdd);
-    return () => window.removeEventListener("bunoraa:cart-added", openCartAfterAdd);
+    const openCart = () => setOpen(true);
+    window.addEventListener("bunoraa:cart-added", openCart);
+    window.addEventListener(OPEN_CART_EVENT, openCart);
+    return () => {
+      window.removeEventListener("bunoraa:cart-added", openCart);
+      window.removeEventListener(OPEN_CART_EVENT, openCart);
+    };
   }, []);
 
   const iconButtonClass =
@@ -494,7 +503,7 @@ export function HeaderClient() {
               <div className="p-1.5">
                 <Link
                   href="/account/login/"
-                  className="flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   role="menuitem"
                   onClick={() => setMenuOpen(false)}
                 >

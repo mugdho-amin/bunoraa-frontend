@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { buildCategoryPath } from "@/lib/categoryPaths";
 import {
   X,
+  Menu,
   ChevronRight,
   ChevronDown,
   ShoppingBag,
@@ -207,6 +208,8 @@ export function MobileNav({
   /* ── Expandable sections state ── */
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({
     shop: true,
+    categories: true,
+    support: true,
   });
 
   const toggleSection = (key: string) =>
@@ -240,18 +243,14 @@ export function MobileNav({
       <button
         ref={triggerRef}
         type="button"
-        className="icon-btn pressable"
+        className="pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="mobile-navigation-panel"
         aria-label="Open menu"
       >
-        <span className="flex flex-col gap-1.5" aria-hidden="true">
-          <span className="h-0.5 w-5 rounded-full bg-foreground transition-transform" />
-          <span className="h-0.5 w-4 rounded-full bg-muted-foreground transition-transform" />
-          <span className="h-0.5 w-5 rounded-full bg-foreground transition-transform" />
-        </span>
+        <Menu className="h-[22px] w-[22px]" strokeWidth={1.8} aria-hidden="true" />
       </button>
 
       {open ? (
@@ -321,7 +320,7 @@ export function MobileNav({
                   <Link
                     href="/account/login/"
                     onClick={closeNav}
-                    className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-primary/90"
+                    className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary/90"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     Sign in
@@ -421,7 +420,7 @@ export function MobileNav({
                               href={buildCategoryPath(category.slug_path || category.slug)}
                               onClick={closeNav}
                             >
-                              {category.name.toUpperCase()}
+                              {category.name}
                             </Link>
                           ))}
                           {categories.length > 12 ? (

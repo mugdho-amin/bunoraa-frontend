@@ -43,6 +43,7 @@ export function ProductGrid({
   allowQuickView = true,
   showWishlist = true,
   isLoading = false,
+  layout = "grid",
   emptyMessage = "We could not find any products matching your current filters.",
 }: {
   products: ProductListItem[];
@@ -52,6 +53,7 @@ export function ProductGrid({
   allowQuickView?: boolean;
   showWishlist?: boolean;
   isLoading?: boolean;
+  layout?: "grid" | "rail";
   emptyMessage?: string;
 }) {
   const [quickViewSlug, setQuickViewSlug] = React.useState<string | null>(null);
@@ -91,8 +93,9 @@ export function ProductGrid({
     <>
       <div
         className={cn(
-          "grid gap-x-2.5 gap-y-5 xs:gap-x-3 sm:gap-x-4 sm:gap-y-6 lg:gap-x-5",
-          gridColsClass(cols, cardStyle)
+          layout === "rail"
+            ? "product-rail"
+            : cn("grid gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 lg:gap-x-5", gridColsClass(cols, cardStyle))
         )}
       >
         {products.map((product, index) => (

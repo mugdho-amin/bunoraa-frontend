@@ -22,7 +22,7 @@ const FALLBACK_MESSAGES: Record<string, Partial<Record<UiNamespace, MessageMap>>
     },
     cart: {
       bag_title: "Your bag",
-      mini_bag_title: "Mini bag",
+      mini_bag_title: "Your bag",
       your_bag_empty: "Your bag is empty.",
       add_items_to_see_here: "Add items to see them here.",
       view_bag: "View bag",

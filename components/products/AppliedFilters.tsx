@@ -10,7 +10,10 @@ export function AppliedFilters({ variant = "default" }: { variant?: "default" | 
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = parseFilters(searchParams);
-  const applied = getAppliedFilters(filters);
+  // The search page already shows the query in its heading.
+  const applied = getAppliedFilters(filters).filter(
+    (filter) => !(filter.key === "q" && pathname?.startsWith("/search"))
+  );
 
   if (!applied.length) return null;
 

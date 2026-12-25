@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import Link from "next/link";
+import { SafeImage } from "@/components/ui/SafeImage";
 import { cn } from "@/lib/utils";
 
 export type HeroBanner = {
@@ -69,17 +70,25 @@ export function HeroBannerSlider({
   const [loadedSlides, setLoadedSlides] = React.useState<Set<number>>(
     () => new Set([0])
   );
+  // Stops for good once the shopper takes control (swipe or dot).
+  const [userTookOver, setUserTookOver] = React.useState(false);
+  const [isPaused, setIsPaused] = React.useState(false);
+  const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
   const total = banners.length;
-  const defaultHeight =
-    "clamp(16rem, 52vw, 42.5rem)";
+
+  const goTo = (index: number) => {
+    setUserTookOver(true);
+    setActiveIndex((index + total) % total);
+  };
 
   React.useEffect(() => {
-    if (!autoAdvance || total <= 1) return;
+    if (!autoAdvance || userTookOver || isPaused || total <= 1) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % total);
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [autoAdvance, intervalMs, total]);
+  }, [autoAdvance, intervalMs, isPaused, total, userTookOver]);
 
   React.useEffect(() => {
     if (activeIndex >= total) {
@@ -99,16 +108,40 @@ export function HeroBannerSlider({
   if (!total) return null;
 
   const primary = banners[0];
-  const containerStyle: React.CSSProperties = {
-    height: toCssValue(primary.style_height) || defaultHeight,
-    minHeight: toCssValue(primary.style_height) || defaultHeight,
+  // The height set in the admin applies from tablets up. On phones it would
+  // fill the whole first screen, so products start below a shorter banner.
+  const containerStyle = {
+    "--hero-height": toCssValue(primary.style_height) || "clamp(20rem, 42vw, 42.5rem)",
     width: toCssValue(primary.style_width),
     maxWidth: toCssValue(primary.style_max_width),
-  };
+  } as React.CSSProperties;
 
   return (
-    <div className={cn("w-full", className)} style={containerStyle}>
-      <div className="relative h-full overflow-hidden">
+    <div
+      className={cn(
+        "relative h-[clamp(13.5rem,62vw,24rem)] w-full md:h-[min(var(--hero-height),72vh)] md:min-h-80",
+        className
+      )}
+      style={containerStyle}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStartRef.current;
+        touchStartRef.current = null;
+        if (!start || total <= 1) return;
+        const dx = event.changedTouches[0].clientX - start.x;
+        const dy = event.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        goTo(activeIndex + (dx < 0 ? 1 : -1));
+      }}
+    >
+      <div className="relative h-full overflow-hidden bg-[#3a1a10]">
         {banners.map((banner, index) => {
           const isActive = index === activeIndex;
           const hasLoadedImage = loadedSlides.has(index) || index === 0;
@@ -188,7 +221,8 @@ export function HeroBannerSlider({
             >
               {hasLoadedImage ? (
                 <>
-                  <Image
+                  <SafeImage
+                    fallback={null}
                     src={banner.image}
                     alt={banner.title}
                     fill
@@ -203,7 +237,8 @@ export function HeroBannerSlider({
                     )}
                   />
                   {mobileSrc && (
-                    <Image
+                    <SafeImage
+                      fallback={null}
                       src={mobileSrc}
                       alt={banner.title}
                       fill
@@ -221,7 +256,7 @@ export function HeroBannerSlider({
               )}
               <div
                 className={cn(
-                  "absolute inset-0 flex flex-col p-4 pb-16 transition-opacity xs:p-5 sm:p-6 sm:pb-20 md:p-8 md:pb-24",
+                  "absolute inset-0 flex flex-col px-5 pb-11 pt-5 text-white transition-opacity sm:px-8 sm:pb-14 lg:px-12 lg:pb-16",
                   verticalPositionClass,
                   horizontalAlignmentClass,
                   overlayColor
@@ -231,14 +266,14 @@ export function HeroBannerSlider({
                 style={{ ...overlayStyle, ...textStyle }}
               >
                 <h2
-                  className="max-w-[18ch] text-lg font-semibold leading-tight tracking-tight text-balance xs:text-xl sm:max-w-none sm:text-2xl md:text-3xl lg:text-4xl"
+                  className="max-w-[18ch] text-2xl font-semibold leading-tight tracking-tight text-balance sm:text-3xl lg:text-5xl"
                   style={titleStyle}
                 >
                   {banner.title}
                 </h2>
                 {banner.subtitle ? (
                   <p
-                    className="mt-2 max-w-[32ch] text-xs text-pretty opacity-95 sm:max-w-md sm:text-sm md:text-base"
+                    className="mt-1.5 max-w-[34ch] text-sm text-pretty opacity-95 sm:max-w-md lg:text-lg"
                     style={subtitleStyle}
                   >
                     {banner.subtitle}
@@ -247,7 +282,7 @@ export function HeroBannerSlider({
                 {banner.link_text ? (
                   <span
                     className={cn(
-                      "mt-3 inline-flex min-h-11 w-fit max-w-full items-center rounded-full border border-white/40 bg-white/20 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] shadow-soft backdrop-blur-md transition hover:bg-white/30 xs:px-5 xs:text-xs sm:mt-4 sm:min-h-0 sm:py-1.5",
+                      "mt-3 inline-flex min-h-11 w-fit max-w-full items-center rounded-full bg-white px-5 text-sm font-semibold text-neutral-900 shadow-soft transition hover:bg-white/90 lg:mt-5 lg:px-6",
                       buttonAlignmentClass
                     )}
                     style={buttonStyle}
@@ -319,12 +354,15 @@ export function HeroBannerSlider({
               )}
             >
               {normalizedLinkUrl ? (
-                <a
+                <Link
                   href={normalizedLinkUrl}
-                  className="block h-full w-full transition hover:opacity-95"
+                  prefetch={false}
+                  tabIndex={isActive ? undefined : -1}
+                  aria-hidden={isActive ? undefined : true}
+                  className="block h-full w-full"
                 >
                   {content}
-                </a>
+                </Link>
               ) : (
                 content
               )}
@@ -335,26 +373,29 @@ export function HeroBannerSlider({
 
       {total > 1 ? (
         <div
-          className="absolute inset-x-0 bottom-6 z-10 flex items-center justify-center gap-1.5 sm:bottom-8"
-          role="tablist"
-          aria-label="Hero banners"
+          className="absolute inset-x-0 bottom-1 z-10 flex items-center justify-center sm:bottom-3"
+          role="group"
+          aria-label="Choose banner"
         >
           {banners.map((banner, index) => (
             <button
               key={banner.id}
               type="button"
-              role="tab"
-              aria-selected={index === activeIndex}
-              className={cn(
-                "rounded-full border border-white/40 transition-all duration-300",
-                "h-1 min-h-[4px] sm:h-2 sm:min-h-[8px]",
-                index === activeIndex
-                  ? "w-3 min-w-[12px] sm:w-6 sm:min-w-[24px] bg-white shadow-soft"
-                  : "w-1 min-w-[4px] sm:w-2 sm:min-w-[8px] bg-white/40 hover:bg-white/70"
-              )}
-              onClick={() => setActiveIndex(index)}
+              aria-current={index === activeIndex ? "true" : undefined}
+              className="group/dot flex h-11 w-6 min-w-6 items-center justify-center"
+              style={{ minWidth: "1.5rem" }}
+              onClick={() => goTo(index)}
               aria-label={`Show banner ${index + 1} of ${total}`}
-            />
+            >
+              <span
+                className={cn(
+                  "block h-2 rounded-full shadow-sm transition-all duration-300",
+                  index === activeIndex
+                    ? "w-5 bg-white"
+                    : "w-2 bg-white/50 group-hover/dot:bg-white/80"
+                )}
+              />
+            </button>
           ))}
         </div>
       ) : null}

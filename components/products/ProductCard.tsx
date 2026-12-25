@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ProductListItem } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
+import { SafeImage } from "@/components/ui/SafeImage";
 import { WishlistIconButton } from "@/components/wishlist/WishlistIconButton";
 import { AddToCartButton } from "@/components/cart/AddToCartButton";
 import { RatingStars } from "@/components/products/RatingStars";
@@ -59,66 +60,73 @@ function MinimalProductCard({
   const aspectRatioValue = parseAspectRatio(product.aspect_ratio);
   const gridImageSizes =
     "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw";
+  const discount = Math.round(Number(product.discount_percentage) || 0);
+
   return (
-    <div className="group">
+    <div className="group flex h-full flex-col">
       <div
-        className="relative overflow-hidden rounded-xl bg-muted sm:rounded-2xl"
+        className="relative overflow-hidden rounded-2xl bg-muted"
         style={{ aspectRatio: aspectRatioValue }}
       >
-        {showWishlist ? (
-          <WishlistIconButton
-            productId={product.id}
-            variant="ghost"
-            size="lg"
-            color="fixed-black"
-            className="absolute right-1 top-1 z-20 scale-90 opacity-100 transition sm:right-2 sm:top-2 sm:scale-100"
-          />
-        ) : null}
-        {canQuickView ? (
-          <button
-            type="button"
-            className="absolute inset-0 z-10"
-            onClick={() => onQuickView?.(product.slug)}
-            aria-label={`Quick view ${product.name}`}
-          >
-            <span className="sr-only">Quick view</span>
-          </button>
-        ) : (
-          <Link
-            href={productHref}
-            prefetch={false}
-            className="absolute inset-0 z-10"
-            aria-label={`View ${product.name}`}
-          />
-        )}
-        {fullImageUrl ? (
-          <Image
-            src={fullImageUrl}
-            alt={product.name}
-            fill
-            sizes={gridImageSizes}
-            quality={72}
-            priority={priority}
-            loading={priority ? "eager" : "lazy"}
-            decoding={priority ? "sync" : "async"}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-muted text-muted-foreground">
-            <span className="text-xs font-medium uppercase tracking-wider">No image</span>
-          </div>
-        )}
-      </div>
-      <div className="mt-2 space-y-1 px-0.5">
-        {!product.is_in_stock ? (
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground sm:text-[11px]">
-            Sold Out
-          </p>
-        ) : null}
+        {/* The photo always opens the product; quick view is a mouse-only extra. */}
         <Link
           href={productHref}
           prefetch={false}
-          className="block text-[13px] font-medium leading-snug text-foreground transition-colors hover:text-primary sm:text-sm line-clamp-2"
+          className="absolute inset-0 z-10"
+          aria-label={`View ${product.name}`}
+        />
+        <SafeImage
+          src={fullImageUrl}
+          alt={product.name}
+          fill
+          sizes={gridImageSizes}
+          quality={72}
+          priority={priority}
+          loading={priority ? "eager" : "lazy"}
+          decoding={priority ? "sync" : "async"}
+          className={cn(
+            "h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.03]",
+            !product.is_in_stock && "opacity-70"
+          )}
+        />
+        {showWishlist ? (
+          <WishlistIconButton
+            productId={product.id}
+            size="md"
+            className="absolute right-0.5 top-0.5 z-20 sm:right-1 sm:top-1"
+          />
+        ) : null}
+        <div className="pointer-events-none absolute bottom-2 left-2 z-20 flex flex-wrap gap-1">
+          {!product.is_in_stock ? (
+            <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold leading-none text-foreground shadow-xs">
+              Sold Out
+            </span>
+          ) : discount > 0 ? (
+            <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold leading-none text-primary-foreground shadow-xs">
+              -{discount}%
+            </span>
+          ) : product.is_new_arrival ? (
+            <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold leading-none text-foreground shadow-xs">
+              New
+            </span>
+          ) : null}
+        </div>
+        {canQuickView ? (
+          <button
+            type="button"
+            className="absolute bottom-3 right-3 z-20 hidden min-h-10 translate-y-1 items-center rounded-full bg-background/95 px-4 text-xs font-semibold text-foreground opacity-0 shadow-soft transition duration-200 hover:bg-background focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 lg:[@media(hover:hover)]:inline-flex"
+            onClick={() => onQuickView?.(product.slug)}
+            aria-label={`Quick view ${product.name}`}
+          >
+            Quick view
+          </button>
+        ) : null}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
+        <Link
+          href={productHref}
+          prefetch={false}
+          className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors hover:text-primary"
         >
           {product.name}
         </Link>
@@ -127,8 +135,8 @@ function MinimalProductCard({
           salePrice={product.sale_price}
           currentPrice={product.current_price}
           currency={product.currency}
-          className="text-foreground"
-          priceClassName="text-[13px] font-semibold sm:text-[15px]"
+          className={cn("mt-auto", product.is_in_stock ? "text-foreground" : "text-muted-foreground")}
+          priceClassName="text-[15px] font-semibold"
         />
       </div>
     </div>

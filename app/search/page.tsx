@@ -10,7 +10,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const query = typeof resolved.q === "string" ? resolved.q.trim() : "";
   const { t } = await getTranslations();
   return buildNoIndexMetadata({
-    title: query ? `${t("common.search.results_for")} "${query}"` : t("common.search.title"),
+    title: query ? `${t("common.search.results_for")} "${query}"` : "Search",
     description: query ? `${t("common.search.results_for")} "${query}" on Bunoraa.` : t("common.search.catalog_search"),
     path: "/search/",
   });

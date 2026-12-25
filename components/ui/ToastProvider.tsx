@@ -213,8 +213,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         data-toast-root
         className={cn(
           "pointer-events-none fixed z-[200] flex flex-col gap-2",
-          "w-full px-3 sm:px-4",
-          position === "top" ? "top-3 right-3 sm:top-4 sm:right-4 items-end" : "bottom-3 right-3 sm:bottom-4 sm:right-4 items-end"
+          "inset-x-0 items-end px-3 sm:px-4",
+          position === "top"
+            ? "top-[calc(var(--safe-top)+var(--header-offset)+0.5rem)]"
+            : "bottom-[calc(var(--mobile-sticky-footer-clearance,0px)+0.75rem)]"
         )}
         aria-relevant="additions removals"
       >

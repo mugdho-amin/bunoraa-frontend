@@ -2,22 +2,24 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getRecentlyViewed, setRecentlyViewed } from "@/lib/recentlyViewed";
 import { useLocale } from "@/components/providers/LocaleProvider";
-import { WishlistIconButton } from "@/components/wishlist/WishlistIconButton";
 import type { ProductDetail } from "@/lib/types";
 
 export function RecentlyViewedSection({
   excludeProductId,
   excludeProductSlug,
   hideTitle = false,
+  className,
 }: {
   excludeProductId?: string | null;
   excludeProductSlug?: string | null;
   hideTitle?: boolean;
+  className?: string;
 } = {}) {
   const [items, setItems] = React.useState<ReturnType<typeof getRecentlyViewed>>([]);
   const { locale } = useLocale();
@@ -101,73 +103,36 @@ export function RecentlyViewedSection({
   if (!visibleItems.length) return null;
 
   return (
-    <div className="space-y-4">
-      {!hideTitle && (
-        <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Recently viewed
-        </h2>
-      )}
-      <div className="grid grid-flow-col auto-cols-[78%] gap-3 overflow-x-auto pb-1 snap-x snap-mandatory sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
-        {visibleItems.map((item) => {
-          const itemWithOptionalProps = item as typeof item & { aspect_ratio?: string | null; category?: { aspect_ratio?: string | null } };
-          const aspectRatio = itemWithOptionalProps.aspect_ratio || itemWithOptionalProps.category?.aspect_ratio || "4/5";
-          let aspectRatioValue = 4 / 5; // default
-          try {
-            const [width, height] = aspectRatio.split('/').map(Number);
-            if (width && height) {
-              aspectRatioValue = width / height;
-            }
-          } catch {
-            aspectRatioValue = 4 / 5;
-          }
-
-          return (
-            <div key={item.id} className="snap-start group">
-              <div
-                className="relative overflow-hidden bg-muted"
-                style={{ aspectRatio: aspectRatioValue }}
-              >
-                <WishlistIconButton
-                  productId={item.id}
-                  variant="ghost"
-                  size="lg"
-                  color="fixed-black"
-                  className="absolute right-0 top-0 z-20 opacity-100 scale-75 transition sm:scale-100 sm:right-2 sm:top-2"
-                />
-                <Link
-                  href={`/products/${item.slug}/`}
-                  prefetch={false}
-                  className="absolute inset-0 z-10"
-                  aria-label={`View ${item.name}`}
-                />
-                {item.primary_image ? (
-                  <Image
-                    src={item.primary_image}
-                    alt={item.name}
-                    fill
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    sizes="(max-width: 640px) 50vw, 33vw"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : null}
-              </div>
-              <div className="mt-3 space-y-1">
-                <Link
-                  href={`/products/${item.slug}/`}
-                  prefetch={false}
-                  className="block text-sm font-medium leading-snug text-foreground"
-                >
-                  {item.name}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  {formatMoney(item.current_price, item.currency || "USD")}
-                </p>
-              </div>
+    <section className={cn("space-y-4", className)} aria-label="Recently viewed">
+      {!hideTitle && <h2 className="section-title">Recently viewed</h2>}
+      <div className="product-rail">
+        {visibleItems.map((item) => (
+          <Link
+            key={item.id}
+            href={`/products/${item.slug}/`}
+            prefetch={false}
+            className="group block"
+          >
+            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+              <SafeImage
+                src={item.primary_image}
+                alt=""
+                fill
+                className="object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.03]"
+                sizes="(max-width: 640px) 45vw, 25vw"
+                loading="lazy"
+                decoding="async"
+              />
             </div>
-          );
-        })}
+            <p className="mt-2.5 line-clamp-2 text-sm font-medium leading-snug text-foreground group-hover:text-primary">
+              {item.name}
+            </p>
+            <p className="mt-1 text-[15px] font-semibold text-foreground">
+              {formatMoney(item.current_price, item.currency || "BDT")}
+            </p>
+          </Link>
+        ))}
       </div>
-    </div>
+    </section>
   );
 }

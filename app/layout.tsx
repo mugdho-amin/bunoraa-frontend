@@ -3,6 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers/Providers";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { SkipToContent } from "@/components/layout/SkipToContent";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { DEFAULT_OG_IMAGE_PATH, SITE_NAME, SITE_URL, absoluteUrl, cleanObject } from "@/lib/seo";
@@ -71,10 +72,10 @@ export const metadata: Metadata = {
     icon: [
       { url: "/favicon.ico", sizes: "16x16", type: "image/x-icon" },
       { url: "/favicon.ico", sizes: "32x32", type: "image/x-icon" },
-      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     shortcut: [{ url: "/favicon.ico" }],
-    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/apple-icon-180.png", sizes: "180x180", type: "image/png" }],
   },
   keywords: [
     "Bunoraa",
@@ -257,6 +258,7 @@ export default async function RootLayout({
         {children}
       </main>
       <Footer />
+      <BottomTabBar />
       <DeferredClientEnhancements />
     </Providers>
   );

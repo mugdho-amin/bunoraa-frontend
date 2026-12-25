@@ -43,11 +43,14 @@ export async function ProductsPageContent({ searchParams }: { searchParams: Sear
   return (
     <FilterSidebarProvider>
     <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-content px-[var(--page-gutter)] py-8 sm:py-10 lg:pb-12">
+      <div className="mx-auto w-full max-w-content px-[var(--page-gutter)] py-4 sm:py-6 lg:py-10">
         <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <h1 className="text-xl font-semibold uppercase tracking-[0.12em] sm:text-2xl lg:text-3xl">
-            Products
-          </h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl lg:text-4xl">All products</h1>
+            <p className="text-sm text-muted-foreground">
+              {totalCount} {totalCount === 1 ? "item" : "items"}
+            </p>
+          </div>
           <div className="hidden lg:flex lg:items-center lg:gap-3">
             {showFilters && (
               <FilterSidebarToggle className="border border-border/60 hover:border-primary/40" />
@@ -55,14 +58,16 @@ export async function ProductsPageContent({ searchParams }: { searchParams: Sear
             <SortMenu className="border border-border/60 hover:border-primary/40" />
             <ViewToggle className="h-10 border border-border/60 hover:border-primary/40" />
           </div>
-          {showFilters ? <MobileFilterSortBar filters={filterData} productCount={totalCount} /> : null}
         </div>
+        {showFilters ? (
+          <MobileFilterSortBar filters={filterData} productCount={totalCount} className="mt-3" />
+        ) : null}
 
         <div
           className={
             showFilters
-              ? "mt-6 grid gap-6 sm:mt-8 lg:grid-cols-[auto_1fr] lg:gap-6"
-              : "mt-6 grid gap-6 sm:mt-8"
+              ? "grid gap-6 lg:mt-8 lg:grid-cols-[auto_1fr]"
+              : "mt-4 grid gap-6 lg:mt-8"
           }
         >
           {showFilters && (

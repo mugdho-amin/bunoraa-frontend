@@ -133,7 +133,7 @@ export function QuickViewModal({
                 </div>
                 <div className="px-6 pb-6 pt-5 sm:px-10 md:px-6 md:pb-6">
                   <p className="text-[15px] leading-relaxed text-muted-foreground">
-                    {data.short_description || "Experience the perfect blend of style and comfort with this carefully crafted piece, designed for the modern lifestyle."}
+                    {data.short_description}
                   </p>
                 </div>
               </div>

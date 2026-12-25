@@ -4,8 +4,8 @@ import * as React from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { updateParamValue } from "@/lib/productFilters";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/Button";
-import { Check, ListFilter, X } from "lucide-react";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { ArrowUpDown, Check } from "lucide-react";
 
 const orderingOptions = [
   { value: "-created_at", label: "Newest" },
@@ -47,85 +47,46 @@ export function SortMenu({
     setIsOpen(false);
   };
 
-  React.useEffect(() => {
-    if (!isOpen || variant !== "drawer") return;
-    const originalOverflow = document.body.style.overflow;
-    const originalOverscroll = document.body.style.overscrollBehavior;
-    document.body.style.overflow = "hidden";
-    document.body.style.overscrollBehavior = "contain";
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      document.body.style.overscrollBehavior = originalOverscroll;
-    };
-  }, [isOpen, variant]);
-
   if (variant === "drawer") {
     return (
       <>
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           className={cn(
-            "w-full sm:w-auto h-8 px-2 rounded-lg border border-border/60 text-[10px] uppercase tracking-widest flex items-center justify-center gap-1 transition-colors hover:bg-muted/50 font-normal",
+            "pressable inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground",
             className
           )}
           onClick={() => setIsOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
         >
-          <ListFilter className="h-3 w-3 flex-shrink-0" />
-          <span className="truncate">Sort</span>
-        </Button>
+          <ArrowUpDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Sort</span>
+        </button>
 
-        {isOpen && (
-          <div className="fixed inset-0 z-[100] flex items-end justify-center">
-            <div 
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300" 
-              onClick={() => setIsOpen(false)} 
-            />
-            <div className="relative w-full h-full max-w-md animate-in slide-in-from-bottom duration-500 ease-out sm:rounded-none overflow-hidden bg-background">
-              <div className="flex flex-col h-full">
-                <div className="sticky top-0 z-10 flex-none bg-background px-6 py-4 sm:px-8 border-b border-border/50">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-black tracking-tight">Sort by</h3>
-                    <button 
-                      onClick={() => setIsOpen(false)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-muted/50 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
-                </div>
-                
-                <div className="flex-1 overflow-y-auto px-6 py-6 sm:px-8 scrolling-touch">
-                  <div className="space-y-2">
-                    {options.map((option) => {
-                      const isSelected = currentOrdering === option.value;
-                      return (
-                        <button
-                          key={option.value}
-                          onClick={() => handleSelect(option.value)}
-                          className={cn(
-                            "flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left transition-all duration-300",
-                            isSelected 
-                              ? "bg-primary text-white shadow-xl shadow-primary/20 scale-[1.01]" 
-                              : "bg-muted/30 hover:bg-muted text-muted-foreground"
-                          )}
-                        >
-                          <span className="text-sm font-bold uppercase tracking-widest truncate mr-2">{option.label}</span>
-                          {isSelected && <Check className="h-4 w-4 flex-shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="sticky bottom-0 flex-none bg-background p-4 sm:p-8 border-t border-border/50">
-                   <Button variant="secondary" className="w-full h-12 rounded-xl text-[10px] font-black uppercase tracking-widest" onClick={() => setIsOpen(false)}>
-                      Cancel
-                   </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <BottomSheet isOpen={isOpen} onClose={() => setIsOpen(false)} title="Sort by">
+          <ul className="-mx-2">
+            {options.map((option) => {
+              const isSelected = currentOrdering === option.value;
+              return (
+                <li key={option.value}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(option.value)}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      "flex min-h-12 w-full items-center justify-between rounded-xl px-3 text-left text-base transition-colors hover:bg-muted",
+                      isSelected ? "font-semibold text-primary" : "text-foreground"
+                    )}
+                  >
+                    {option.label}
+                    {isSelected ? <Check className="h-5 w-5 shrink-0" aria-hidden="true" /> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </BottomSheet>
       </>
     );
   }

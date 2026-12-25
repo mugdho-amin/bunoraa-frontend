@@ -66,14 +66,12 @@ export function WishlistIconButton({
     lg: "h-6 w-6",
   };
 
-  const iconTone =
-    color === "fixed-black"
-      ? isInWishlist
-        ? "fill-error text-error"
-        : "fill-transparent text-black/70 group-hover/heart:fill-error group-hover/heart:text-error"
-      : isInWishlist
-      ? "fill-error text-error"
-      : "fill-transparent text-black/70 group-hover/heart:fill-error group-hover/heart:text-error";
+  const iconTone = isInWishlist
+    ? "fill-error text-error"
+    : cn(
+        "fill-transparent group-hover/heart:fill-error group-hover/heart:text-error",
+        color === "fixed-black" && variant === "ghost" ? "text-black/70" : "text-foreground/80"
+      );
 
   return (
     <button
@@ -83,7 +81,7 @@ export function WishlistIconButton({
         "group/heart inline-flex items-center justify-center rounded-full text-foreground transition",
         sizeClasses[size],
         variant === "default"
-          ? "bg-background/80 shadow-sm backdrop-blur hover:bg-background"
+          ? "bg-transparent"
           : "bg-transparent hover:text-primary",
         className
       )}
@@ -91,11 +89,20 @@ export function WishlistIconButton({
       aria-label={isInWishlist ? "Remove from wishlist" : "Add to wishlist"}
       disabled={isBusy}
     >
-      <Heart
-        aria-hidden="true"
-        className={cn(iconClasses[size], "transition", iconTone)}
-        strokeWidth={1.8}
-      />
+      {/* 44px touch area, smaller visible circle so it does not cover the photo. */}
+      <span
+        className={cn(
+          "flex items-center justify-center rounded-full",
+          variant === "default" &&
+            "h-9 w-9 bg-background/80 shadow-sm backdrop-blur transition group-hover/heart:bg-background"
+        )}
+      >
+        <Heart
+          aria-hidden="true"
+          className={cn(iconClasses[size], "transition", iconTone)}
+          strokeWidth={1.8}
+        />
+      </span>
     </button>
   );
 }

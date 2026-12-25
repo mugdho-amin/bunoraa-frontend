@@ -206,7 +206,7 @@ export function FilterPanel({
         ) : null}
       </div>
 
-      {(categories || []).length > 0 && (
+      {(categories || []).some((c) => c.name && (c.product_count ?? 1) > 0) && (
         <Section title={t("subcategories", "Categories")}>
           <div className="flex flex-wrap gap-2">
             {categories!.filter(c => c.name && (c.product_count ?? 1) > 0).map((category) => (

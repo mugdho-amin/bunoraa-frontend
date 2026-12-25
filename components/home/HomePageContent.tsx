@@ -12,6 +12,9 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CategoryBand } from "@/components/products/CategoryBand";
 import { HeroBannerSlider } from "@/components/promotions/HeroBannerSlider";
 import type { HeroBanner } from "@/components/promotions/HeroBannerSlider";
+import { Search } from "lucide-react";
+import { getDepartments, getLatestProducts } from "@/lib/storefrontFallback";
+import { buildCategoryPath } from "@/lib/categoryPaths";
 
 const ProductGrid = dynamicImport(() => import("@/components/products/ProductGrid").then((mod) => mod.ProductGrid));
 const RecentlyViewedSection = dynamicImport(() => import("@/components/products/RecentlyViewedSection").then((mod) => mod.RecentlyViewedSection));
@@ -53,7 +56,9 @@ export async function HomePageContent({ heroBanners, siteSettings, homepageData 
     for (let i = pathIds.length - 1; i >= 0; i--) if (featuredCategoryIds.has(pathIds[i])) return pathIds[i];
     return null;
   };
-  const filterProducts = (products: ProductListItem[]) => products.filter((p) => Boolean(resolveCategoryId(p)));
+  // With no featured categories set, this filter would hide every product.
+  const filterProducts = (products: ProductListItem[]) =>
+    featuredCategoryIds.size ? products.filter((p) => Boolean(resolveCategoryId(p))) : products;
   const filteredFeaturedProducts = filterProducts(featuredProducts);
   const filteredNewArrivals = filterProducts(newArrivals);
   const filteredBestsellers = filterProducts(bestsellers);
@@ -64,6 +69,23 @@ export async function HomePageContent({ heroBanners, siteSettings, homepageData 
   const categoryBandsWithProducts = categoryBands.map((b) => ({ ...b, products: b.products.filter((p) => { if (!p?.id || resolveCategoryId(p) !== b.category.id || seenIds.has(p.id)) return false; seenIds.add(p.id); return true; }) })).filter((b) => b.products.length > 0);
 
   const collections = asArray<Collection>(hd.collections);
+
+  const hasCuratedProducts = Boolean(
+    categoryBandsWithProducts.length ||
+      filteredFeaturedProducts.length ||
+      filteredNewArrivals.length ||
+      filteredBestsellers.length ||
+      filteredOnSale.length
+  );
+  // Nothing curated in the admin: show the real catalogue, not a blank page.
+  const [latestProducts, departments] = await Promise.all([
+    hasCuratedProducts ? [] : getLatestProducts(),
+    featuredCategories.length ? featuredCategories : getDepartments(),
+  ]);
+  const availableProducts = latestProducts.filter((product) => product.is_in_stock).slice(0, 8);
+  const moreProducts = latestProducts
+    .filter((product) => !availableProducts.includes(product))
+    .slice(0, 8);
   const brandName = pickText(siteSettings?.site_name);
   const heroDescription = pickText(siteSettings?.site_tagline, siteSettings?.tagline, siteSettings?.site_description);
   const brandSlogan = pickText(siteSettings?.brand_slogan);
@@ -80,9 +102,22 @@ export async function HomePageContent({ heroBanners, siteSettings, homepageData 
     <div className="bg-background text-foreground">
       <h1 className="sr-only">Bunoraa: Ethically Sourced Artisan Fashion & Home Decor</h1>
 
-      {/* Hero — full-bleed, mobile-optimized height via HeroBannerSlider */}
-      <section aria-label="Featured promotions" className="relative">
-        <div className="w-full">
+      <div className="page-shell pb-3 pt-2 lg:hidden">
+        <Link
+          href="/search/"
+          prefetch={false}
+          className="flex h-11 items-center gap-2.5 rounded-full bg-muted px-4 text-[15px] text-muted-foreground"
+        >
+          <Search className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          Search kurtis, dresses, cushions
+        </Link>
+      </div>
+
+      <section
+        aria-label="Featured promotions"
+        className="relative px-[var(--page-gutter)] md:px-0"
+      >
+        <div className="w-full overflow-hidden rounded-3xl md:rounded-none">
           {heroBanners.length ? (
             <HeroBannerSlider
               banners={heroBanners}
@@ -123,13 +158,44 @@ export async function HomePageContent({ heroBanners, siteSettings, homepageData 
         </div>
       </section>
 
-      {brandSlogan || brandStoryShort ? (
-        <section aria-label={brandSlogan || "About Bunoraa"} className="border-b border-border bg-gradient-to-r from-primary/15 via-background to-accent/10">
-          <div className="page-shell flex flex-col items-center justify-center gap-1 px-[var(--page-gutter)] py-4 text-center sm:flex-row sm:gap-3 sm:py-3">
-            {brandSlogan ? <p className="text-sm font-semibold italic text-foreground sm:text-base">{brandSlogan}</p> : null}
-            {brandSlogan && brandStoryShort ? <span className="hidden text-muted-foreground sm:inline" aria-hidden="true">•</span> : null}
-            {brandStoryShort ? <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{brandStoryShort}</p> : null}
-          </div>
+      {departments.length ? (
+        <nav aria-label="Shop by department" className="page-shell pt-4 md:pt-6">
+          <ul className="scroll-row -mx-[var(--page-gutter)] gap-2 px-[var(--page-gutter)] lg:mx-0 lg:flex-wrap lg:px-0">
+            {departments.map((department) => (
+              <li key={department.id}>
+                <Link
+                  href={buildCategoryPath(department.slug_path || department.slug)}
+                  prefetch={false}
+                  className="pressable inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                >
+                  {department.image ? (
+                    <Image
+                      src={department.image}
+                      alt=""
+                      width={28}
+                      height={28}
+                      className="-ml-2 h-7 w-7 rounded-full object-cover"
+                    />
+                  ) : null}
+                  {department.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
+      {availableProducts.length ? (
+        <section className={sectionWrapperClass} aria-labelledby="available-heading">
+          <SectionHeading id="available-heading" title="Available now" href="/products/" linkLabel="View all" as="h2" />
+          <ProductGrid products={availableProducts} cardStyle="minimal" layout="rail" />
+        </section>
+      ) : null}
+
+      {moreProducts.length ? (
+        <section className="page-shell pb-8 sm:pb-10 lg:pb-12" aria-labelledby="more-heading">
+          <SectionHeading id="more-heading" title="More from our artisans" href="/products/" linkLabel="View all" as="h2" />
+          <ProductGrid products={moreProducts} cardStyle="minimal" />
         </section>
       ) : null}
 
@@ -200,24 +266,33 @@ export async function HomePageContent({ heroBanners, siteSettings, homepageData 
         ) : null}
       </Suspense>
 
-      <Suspense fallback={<SectionSkeleton title="Recommended" />}>
-        <section className={sectionWrapperClass} aria-label="Recommended products">
-          <div className="-mx-[var(--page-gutter)] px-[var(--page-gutter)] lg:mx-0 lg:px-0">
+      {filteredNewArrivals.length || filteredBestsellers.length ? (
+        <Suspense fallback={<SectionSkeleton title="Recommended" />}>
+          <section className={sectionWrapperClass} aria-label="Recommended products">
             <HomeProductTabs
               newDrops={filteredNewArrivals}
               trending={filteredBestsellers}
               allowQuickView={true}
               showWishlist={true}
             />
+          </section>
+        </Suspense>
+      ) : null}
+
+      <RecentlyViewedSection className="page-shell pb-8 sm:pb-10 lg:pb-12" />
+
+      {brandSlogan || brandStoryShort ? (
+        <section aria-label="About Bunoraa" className="border-t border-border bg-muted/50">
+          <div className="page-shell py-10 text-center sm:py-14">
+            {brandSlogan ? (
+              <p className="text-2xl font-semibold tracking-tight text-foreground text-balance sm:text-3xl">{brandSlogan}</p>
+            ) : null}
+            {brandStoryShort ? (
+              <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground text-pretty">{brandStoryShort}</p>
+            ) : null}
           </div>
         </section>
-      </Suspense>
-
-      <section className={sectionWrapperClass} aria-label="Recently viewed">
-        <div className="-mx-3 sm:-mx-5 lg:mx-0">
-          <RecentlyViewedSection />
-        </div>
-      </section>
+      ) : null}
 
       <JsonLd data={jsonLd} />
     </div>

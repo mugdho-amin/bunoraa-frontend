@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { SafeImage } from "@/components/ui/SafeImage";
 
 type Props = {
   src: string;
@@ -118,10 +119,11 @@ export function ProductImageZoom({ src, alt, priority = false, aspectRatio, onZo
         onClick={() => onZoomClick?.()}
       >
         <div className="relative w-full h-full">
-          <Image
+          <SafeImage
             src={src}
             alt={alt}
             fill
+            loading={priority ? undefined : "lazy"}
             priority={priority}
             quality={85}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 800px"
@@ -144,7 +146,7 @@ export function ProductImageZoom({ src, alt, priority = false, aspectRatio, onZo
 
         <div
           className={cn(
-            "absolute bottom-3 left-3 bg-background/90 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-foreground/80 border border-border/50 pointer-events-none transition-opacity duration-300",
+            "absolute bottom-3 left-3 rounded-full bg-background/90 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-foreground/80 border border-border/50 pointer-events-none transition-opacity duration-300",
             isMobile
               ? "opacity-100"
               : isHovering
@@ -152,7 +154,7 @@ export function ProductImageZoom({ src, alt, priority = false, aspectRatio, onZo
                 : "opacity-100"
           )}
         >
-          {isMobile ? "Tap to view full image" : "Hover to zoom • Click for modal"}
+          {isMobile ? "Tap to view full image" : "Hover to zoom, click to open"}
         </div>
       </div>
 

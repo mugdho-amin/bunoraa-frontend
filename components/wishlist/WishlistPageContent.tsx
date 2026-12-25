@@ -98,6 +98,9 @@ export function WishlistPageContent() {
                 <p className="text-sm text-muted-foreground">
                   Your wishlist is empty.
                 </p>
+                <Link href="/products/" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                  Browse products
+                </Link>
               </Card>
             )}
           </div>

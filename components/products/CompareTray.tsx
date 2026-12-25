@@ -21,10 +21,7 @@ export function CompareTray() {
 
   return (
     <div
-      className="fixed inset-x-3 z-50 mx-auto max-w-4xl rounded-2xl border border-border/80 bg-card/95 p-3 shadow-premium backdrop-blur-xl sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-[95%] sm:-translate-x-1/2 sm:p-4"
-      style={{
-        bottom: "max(0.75rem, env(safe-area-inset-bottom))",
-      }}
+      className="compare-tray fixed inset-x-3 z-40 mx-auto max-w-4xl rounded-2xl border border-border/80 bg-card/95 p-3 shadow-premium backdrop-blur-xl sm:inset-x-auto sm:left-1/2 sm:w-[95%] sm:-translate-x-1/2 sm:p-4"
       role="region"
       aria-label="Compare products"
     >

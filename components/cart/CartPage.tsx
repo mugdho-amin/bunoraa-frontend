@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { Minus, Plus, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import type { CartItem, ProductListItem } from "@/lib/types";
@@ -14,32 +14,12 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/ToastProvider";
-import { cn } from "@/lib/utils";
-import { buildProductPath } from "@/lib/productPaths";
+import { ImagePlaceholder, SafeImage } from "@/components/ui/SafeImage";
+import { ProductGrid } from "@/components/products/ProductGrid";
 import { ShareModal } from "@/components/cart/ShareModal";
 import { useUiMessages } from "@/components/i18n/useUiMessages";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { RETURN_POLICY_SUMMARY } from "@/lib/policies";
-
-type ValidationIssue = {
-  type?: string;
-  message?: string;
-  item_id?: string;
-  product_name?: string;
-  available?: number;
-  old_price?: string;
-  new_price?: string;
-  minimum?: string;
-  current?: string;
-};
-
-type ValidationResult = {
-  is_valid: boolean;
-  issues: ValidationIssue[];
-  warnings: ValidationIssue[];
-  issue_count?: number;
-  warning_count?: number;
-};
 
 type ShareResult = {
   share_url?: string;
@@ -82,26 +62,12 @@ async function fetchRelatedProducts(slug: string) {
   return response.data;
 }
 
-
-
 function isSameGiftState(a: GiftState, b: GiftState) {
   return (
     a.is_gift === b.is_gift &&
     a.gift_wrap === b.gift_wrap &&
     a.gift_message === b.gift_message
   );
-}
-
-function getProductImage(product: ProductListItem) {
-  // TODO: Normalize API response, primary_image can be string or {image: string}
-  const primary = product.primary_image as unknown as string | { image?: string | null } | null;
-  if (!primary) return null;
-  if (typeof primary === "string") return primary;
-  return primary.image || null;
-}
-
-function getProductPrice(product: ProductListItem) {
-  return product.current_price || product.sale_price || product.price || "";
 }
 
 function getApiErrorMessage(error: unknown, fallback: string) {
@@ -251,26 +217,30 @@ function CartItemRow({
   }, [quantity, commitQuantity]);
 
   return (
-    <Card
-      variant="bordered"
-      className="flex flex-col gap-4 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
-    >
-      <div className="flex items-start gap-3 sm:items-center sm:gap-4">
-        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-28 sm:w-28">
-          {fullImageUrl(item.product_image) ? (
-            <Image
-              src={fullImageUrl(item.product_image)!}
-              alt={item.product_name || "Item"}
-              fill
-              quality={65}
-              className="object-cover"
-              sizes="(max-width: 640px) 96px, 112px"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : null}
+    <Card variant="bordered" className="relative p-3 sm:p-4">
+      <button
+        type="button"
+        onClick={() => onRemove(item.id)}
+        disabled={isUpdating || isRemoving}
+        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+        aria-label={`Remove ${item.product_name || item.bundle_name || "item"}`}
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <div className="flex gap-3 sm:gap-4">
+        <div className="relative aspect-[4/5] w-24 shrink-0 self-start overflow-hidden rounded-xl bg-muted sm:w-28">
+          <SafeImage
+            src={fullImageUrl(item.product_image)}
+            alt={item.product_name || "Item"}
+            fill
+            quality={65}
+            className="object-cover"
+            sizes="112px"
+            loading="lazy"
+            fallback={<ImagePlaceholder className="[&>span]:text-xs" />}
+          />
         </div>
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col">
           {item.cart_item_type === "bundle" ? (
             <div className="mb-1 inline-flex items-center gap-1.5">
               <Badge variant="accent" size="sm">Bundle</Badge>
@@ -287,9 +257,7 @@ function CartItemRow({
                 ? `/bundles/${item.bundle_slug}/`
                 : `/products/${item.product_slug}/`
             }
-            className="line-clamp-2 text-sm font-semibold leading-5 hover:underline"
-            target="_blank"
-            rel="noopener noreferrer"
+            className="line-clamp-2 pr-8 text-sm font-semibold leading-5 hover:underline sm:text-base"
           >
             {item.product_name || item.bundle_name}
           </Link>
@@ -307,51 +275,26 @@ function CartItemRow({
               ) : null}
             </ul>
           ) : item.variant_name ? (
-            <p className="text-xs text-muted-foreground">{item.variant_name}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{item.variant_name}</p>
           ) : null}
           {!item.in_stock ? (
-            <p className="mt-1 text-xs font-semibold text-error-600">{t("out_of_stock", "Out of Stock")}</p>
+            <p className="mt-1 text-sm font-semibold text-error-600">{t("out_of_stock", "Out of Stock")}</p>
           ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-3 sm:items-end">
-        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[auto_auto] sm:gap-4">
-          <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground sm:hidden">
-              {t("unit_price", "Unit Price")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {formatMoney(item.unit_price, currency)}
-            </p>
-            {item.cart_item_type === "bundle" && item.component_value_at_add ? (
-              <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
-                <span className="line-through">
-                  {formatMoney(item.component_value_at_add, currency)}
+          {item.quantity > 1 || item.cart_item_type === "bundle" ? (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {formatMoney(item.unit_price, currency)} each
+              {item.savings && parseFloat(item.savings) > 0 ? (
+                <span className="ml-1.5 font-semibold text-success-700">
+                  save {formatMoney(item.savings, currency)}
                 </span>
-                {item.savings && parseFloat(item.savings) > 0 ? (
-                  <span className="ml-1.5 font-semibold text-success">
-                    save {formatMoney(item.savings, currency)}
-                  </span>
-                ) : null}
-              </p>
-            ) : null}
-          </div>
-          <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-right sm:min-w-[120px] sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-            <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground sm:hidden">
-              {t("line_total", "Line Total")}
+              ) : null}
             </p>
-            <p className="text-sm font-semibold">{formatMoney(item.total, currency)}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <div className="flex items-center gap-2">
+          ) : null}
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2">
+            <div className="flex items-center rounded-full border border-border">
             <button
               type="button"
-              className={cn(
-                "h-10 w-10 rounded-full border border-border text-base sm:text-sm",
-                "hover:bg-muted"
-              )}
+              className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-muted disabled:opacity-40"
               onClick={() => {
                 manualEditRef.current = false;
                 if (item.quantity <= 1) {
@@ -365,14 +308,14 @@ function CartItemRow({
               disabled={isUpdating || isRemoving}
               aria-label="Decrease quantity"
             >
-              -
+              <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
             <input
               type="number"
               min={1}
               inputMode="numeric"
               pattern="[0-9]*"
-              className="no-spin h-10 w-14 rounded-xl border border-border bg-transparent px-2 text-center text-sm sm:w-16"
+              className="no-spin h-11 w-10 bg-transparent text-center text-base font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary"
               value={quantity}
               onChange={(event) => {
                 const raw = event.target.value;
@@ -396,10 +339,7 @@ function CartItemRow({
             />
             <button
               type="button"
-              className={cn(
-                "h-10 w-10 rounded-full border border-border text-base sm:text-sm",
-                "hover:bg-muted"
-              )}
+              className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-muted disabled:opacity-40"
               onClick={() => {
                 manualEditRef.current = false;
                 const next = item.quantity + 1;
@@ -409,40 +349,31 @@ function CartItemRow({
               disabled={isUpdating || isRemoving}
               aria-label="Increase quantity"
             >
-              +
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
+            </div>
+            <p className="text-base font-semibold tabular-nums">{formatMoney(item.total, currency)}</p>
           </div>
-        </div>
-        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
-          {item.cart_item_type !== "bundle" ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full sm:w-auto"
-              onClick={() => onMoveToWishlist(item)}
+          <div className="-ml-2 flex flex-wrap">
+            {item.cart_item_type !== "bundle" ? (
+              <button
+                type="button"
+                className="min-h-11 px-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
+                onClick={() => onMoveToWishlist(item)}
+                disabled={isUpdating || isRemoving}
+              >
+                Save for later
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="min-h-11 px-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
+              onClick={() => onShare(item)}
               disabled={isUpdating || isRemoving}
             >
-              Save for later
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => onShare(item)}
-            disabled={isUpdating || isRemoving}
-          >
-            Share
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => onRemove(item.id)}
-            disabled={isUpdating || isRemoving}
-          >
-            Remove
-          </Button>
+              Share
+            </button>
+          </div>
         </div>
       </div>
     </Card>
@@ -455,7 +386,6 @@ export function CartPage() {
   const {
     cartQuery,
     cartSummaryQuery,
-    addItem,
     updateItem,
     removeItem,
     clearCart,
@@ -463,8 +393,6 @@ export function CartPage() {
     validateCoupon,
     removeCoupon,
     updateGiftOptions,
-    validateCart,
-    lockPrices,
     shareCart,
   } = useCart();
   const { addItem: addWishlistItem } = useWishlist();
@@ -473,7 +401,6 @@ export function CartPage() {
   const [giftState, setGiftState] = React.useState<GiftState>(DEFAULT_GIFT_STATE);
   const [giftResponse, setGiftResponse] = React.useState<GiftResponse | null>(null);
   const [hasGiftInteraction, setHasGiftInteraction] = React.useState(false);
-  const [validationResult, setValidationResult] = React.useState<ValidationResult | null>(null);
   const [shareState, setShareState] = React.useState({
     name: "",
     permission: "view",
@@ -591,9 +518,12 @@ export function CartPage() {
       : formatMoney(totalValue, currency);
 
   const showShipping = Boolean(summary);
+  // Before an address is chosen the API reports 0.00, which reads as free delivery.
+  const shippingPending =
+    !summary?.shipping_selected && !summary?.shipping_estimate && !(Number(summary?.shipping_cost) > 0);
   const showTax = summary?.tax_amount !== undefined && Number(summary.tax_amount) > 0;
   const showGiftWrap = giftWrapValue > 0;
-  const shippingLabel = summary?.shipping_estimate ? "Estimated shipping" : "Shipping";
+  const shippingLabel = summary?.shipping_estimate ? "Estimated delivery" : "Delivery";
   const taxRateLabel = summary?.tax_rate
     ? `VAT (${Number(summary.tax_rate).toFixed(0)}%)`
     : "VAT";
@@ -756,38 +686,6 @@ export function CartPage() {
     };
   }, [giftState, hasGiftInteraction]);
 
-  const handleValidateCart = async () => {
-    try {
-      const response = await validateCart.mutateAsync();
-      const data =
-        response && typeof response === "object" && "data" in response
-          ? (response as { data: ValidationResult }).data
-          : null;
-      setValidationResult(data);
-      if (data?.is_valid) {
-        push("Bag validated successfully.", "success");
-      } else {
-        push("Bag validation completed.", "info");
-      }
-    } catch (error) {
-      push(getApiErrorMessage(error, "Could not validate bag."), "error");
-    }
-  };
-
-  const handleLockPrices = async () => {
-    try {
-      const response = await lockPrices.mutateAsync(24);
-      const data =
-        response && typeof response === "object" && "data" in response
-          ? (response as { data: { locked_count?: number } }).data
-          : null;
-      const locked = data?.locked_count ?? 0;
-      push(`Locked prices for ${locked} item(s).`, "success");
-    } catch (error) {
-      push(getApiErrorMessage(error, "Could not lock prices."), "error");
-    }
-  };
-
   const handleShareCart = async () => {
     try {
       const response = await shareCart.mutateAsync({
@@ -814,15 +712,6 @@ export function CartPage() {
       push("Bag cleared.", "info");
     } catch (error) {
       push(getApiErrorMessage(error, "Could not clear bag."), "error");
-    }
-  };
-
-  const handleAddRecommended = async (product: ProductListItem) => {
-    try {
-      await addItem.mutateAsync({ productId: product.id });
-      push("Added to bag.", "success");
-    } catch (error) {
-      push(getApiErrorMessage(error, "Could not add to bag."), "error");
     }
   };
 
@@ -856,7 +745,7 @@ export function CartPage() {
   if (cartQuery.isError || !cart) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <div className="mx-auto w-full max-w-[1100px] px-[var(--page-gutter)] py-12">
+        <div className="mx-auto w-full max-w-[1100px] px-[var(--page-gutter)] py-6 sm:py-12">
           <Card variant="bordered" className="space-y-4 text-center">
             <h1 className="text-2xl font-semibold">Unable to load your bag</h1>
             <p className="text-sm text-muted-foreground">
@@ -872,7 +761,7 @@ export function CartPage() {
   if (cart.items.length === 0) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <div className="mx-auto w-full max-w-[1100px] px-[var(--page-gutter)] py-12">
+        <div className="mx-auto w-full max-w-[1100px] px-[var(--page-gutter)] py-6 sm:py-12">
           <Card variant="bordered" className="space-y-5 text-center">
             <h1 className="text-2xl font-semibold">Your bag is empty</h1>
             <p className="text-sm text-muted-foreground">
@@ -893,19 +782,13 @@ export function CartPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-[1400px] px-4 py-10 sm:px-6">
+      <div className="page-shell py-4 sm:py-8 lg:py-10">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Shopping bag</h1>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Shopping bag</h1>
             <p className="text-sm text-muted-foreground">
               {itemCount} item{itemCount === 1 ? "" : "s"} in your bag.
             </p>
-            <Link
-              href="/products/"
-              className="mt-2 inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:hidden"
-            >
-              Continue shopping
-            </Link>
           </div>
           <div className="hidden sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
             <Button
@@ -926,8 +809,8 @@ export function CartPage() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1.25fr_0.75fr]">
-          <div className="space-y-4">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-8 lg:grid-cols-[1.25fr_0.75fr] lg:gap-8">
+          <div className="min-w-0 space-y-3 sm:space-y-4">
             {cart.items.map((item) => (
               <CartItemRow
                 key={item.id}
@@ -944,71 +827,6 @@ export function CartPage() {
               />
             ))}
 
-            <Card variant="bordered" className="space-y-2">
-              <h3 className="text-base font-semibold">Bag health</h3>
-              <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-full sm:w-auto"
-                  onClick={handleValidateCart}
-                >
-                  Validate bag
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleLockPrices}
-                  className="w-full border border-border bg-card text-foreground hover:bg-muted sm:w-auto"
-                >
-                  Lock prices for 24h
-                </Button>
-              </div>
-            </Card>
-
-            {validationResult ? (
-              <Card variant="bordered" className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold">Bag validation</h3>
-                  <span
-                    className={cn(
-                      "text-xs font-semibold",
-                      validationResult.is_valid ? "text-success-700" : "text-warning-700"
-                    )}
-                  >
-                    {validationResult.is_valid ? "All good" : "Needs attention"}
-                  </span>
-                </div>
-                {validationResult.issues.length > 0 ? (
-                  <div>
-                    <p className="mb-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      Issues
-                    </p>
-                    <ul className="space-y-1">
-                      {validationResult.issues.map((issue, index) => (
-                        <li key={`${issue.type}-${index}`} className="text-error-600">
-                          {issue.message || "Issue detected."}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {validationResult.warnings.length > 0 ? (
-                  <div>
-                    <p className="mb-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      Warnings
-                    </p>
-                    <ul className="space-y-1 text-warning-700">
-                      {validationResult.warnings.map((warn, index) => (
-                        <li key={`${warn.type}-${index}`}>
-                          {warn.message || "Warning detected."}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </Card>
-            ) : null}
           </div>
 
           <div className="space-y-4">
@@ -1031,7 +849,9 @@ export function CartPage() {
                       {shippingLabel}
                       {shippingEstimateLabel ? ` (${shippingEstimateLabel})` : ""}
                     </span>
-                    <span className="shrink-0 text-right tabular-nums">{formattedShipping}</span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      {shippingPending ? "Shown at checkout" : formattedShipping}
+                    </span>
                   </div>
                 ) : null}
                 {showTax ? (
@@ -1049,21 +869,20 @@ export function CartPage() {
                   </div>
                 ) : null}
                 <div className="flex items-start justify-between gap-5 border-t border-border pt-3 text-base font-semibold">
-                  <span className="flex-1 pr-3">Total</span>
+                  <span className="flex-1 pr-3">{shippingPending ? "Total before delivery" : "Total"}</span>
                   <span className="shrink-0 text-right tabular-nums">{formattedTotal}</span>
                 </div>
                 {summary ? null : (
                   <p className="text-xs text-muted-foreground">
-                    Shipping and taxes calculated at checkout.
+                    Delivery cost is shown at checkout.
                   </p>
                 )}
               </div>
-              <Button asChild variant="primary-gradient" className="w-full">
+              <Button asChild variant="primary-gradient" className="hidden w-full lg:inline-flex">
                 <Link href="/checkout/">Proceed to checkout</Link>
               </Button>
               <div className="grid gap-2 text-xs text-muted-foreground">
-                <p>Secure checkout with encrypted payments.</p>
-                  <p>{RETURN_POLICY_SUMMARY}</p>
+                <p>{RETURN_POLICY_SUMMARY}</p>
               </div>
             </Card>
 
@@ -1089,19 +908,22 @@ export function CartPage() {
                 </div>
               ) : (
                 <form onSubmit={handleApplyCoupon} className="space-y-2">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
                       value={couponCode}
                       onChange={(event) => setCouponCode(event.target.value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 50))}
                       placeholder="Enter coupon code"
-                      className="h-11 rounded-xl border border-border bg-transparent px-3 text-sm sm:flex-1"
+                      aria-label="Promo code"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-transparent px-3 text-base sm:text-sm"
                     />
                     <Button
                       type="submit"
                       size="sm"
                       variant="secondary"
-                      className="w-full sm:w-auto sm:min-w-[110px]"
+                      className="h-11 shrink-0 px-5"
                     >
                       Apply
                     </Button>
@@ -1112,7 +934,7 @@ export function CartPage() {
 
             <Card variant="bordered" className="space-y-3">
               <h3 className="text-base font-semibold">Gift options</h3>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input
                   type="checkbox"
                   className="h-4 w-4 rounded border-border bg-card text-primary accent-primary focus:ring-2 focus:ring-primary/30"
@@ -1141,9 +963,9 @@ export function CartPage() {
                       }));
                     }}
                     placeholder="Add a gift message (optional)"
-                    className="min-h-[90px] w-full rounded-xl border border-border bg-transparent px-3 py-2 text-sm"
+                    className="min-h-[90px] w-full rounded-xl border border-border bg-transparent px-3 py-2 text-base sm:text-sm"
                   />
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input
                       type="checkbox"
                       className="h-4 w-4 rounded border-border bg-card text-primary accent-primary focus:ring-2 focus:ring-primary/30"
@@ -1172,63 +994,26 @@ export function CartPage() {
         </div>
 
         {relatedQuery.data && relatedQuery.data.length > 0 ? (
-          <div className="mt-12">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-2xl font-semibold">Recommended for you</h2>
-              <Button asChild variant="ghost" className="w-full sm:w-auto">
-                <Link href="/products/">View all</Link>
-              </Button>
-            </div>
-            <div className="mt-6 grid grid-flow-col auto-cols-[78%] gap-4 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4">
-              {relatedQuery.data.map((product) => (
-                <Card key={product.id} variant="bordered" className="snap-start flex flex-col gap-3">
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-muted">
-                    {getProductImage(product) ? (
-                      <Image
-                        src={getProductImage(product) || ""}
-                        alt={product.name}
-                        fill
-                        quality={65}
-                        className="object-cover"
-                        sizes="(max-width: 640px) 65vw, (max-width: 1024px) 50vw, 25vw"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-1">
-                    <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      {product.primary_category_name || "Recommended"}
-                    </p>
-                    <p className="font-medium">{product.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatMoney(getProductPrice(product), product.currency)}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => handleAddRecommended(product)}
-                    >
-                      Add to bag
-                    </Button>
-                    <Button asChild size="sm" variant="ghost" className="w-full">
-                      <Link
-                        href={buildProductPath(product)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        View
-                      </Link>
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
+          <section className="mt-10">
+            <h2 className="section-title mb-4">You may also like</h2>
+            <ProductGrid products={relatedQuery.data} cardStyle="minimal" layout="rail" />
+          </section>
         ) : null}
+      </div>
+
+      {/* Phone and tablet checkout bar. Its class also hides the tab bar and reserves the space. */}
+      <div className="mobile-sticky-cta" data-testid="checkout-bar">
+        <div className="flex items-center gap-4">
+          <div className="shrink-0">
+            <p className="text-xs text-muted-foreground">
+              {shippingPending ? "Before delivery" : "Total"}
+            </p>
+            <p className="text-lg font-semibold leading-tight tabular-nums">{formattedTotal}</p>
+          </div>
+          <Button asChild variant="primary" size="lg" className="h-12 min-w-0 flex-1 text-base font-semibold">
+            <Link href="/checkout/">Checkout</Link>
+          </Button>
+        </div>
       </div>
 
       <ShareModal

@@ -10,6 +10,7 @@ import type { ProductListItem } from "@/lib/types";
 import { buildCategoryPath } from "@/lib/categoryPaths";
 import { buildProductPath } from "@/lib/productPaths";
 import { trackMetaPixel } from "@/lib/metaPixel";
+import { formatMoney } from "@/lib/money";
 
 function useDebouncedValue<T>(value: T, delay = 300) {
   const [debounced, setDebounced] = React.useState(value);
@@ -34,6 +35,8 @@ type SearchResponse = {
 
 type SearchBarProps = {
   hideSubmitButtonOnDesktop?: boolean;
+  autoFocus?: boolean;
+  defaultQuery?: string;
 };
 
 type SuggestionOption = {
@@ -41,7 +44,6 @@ type SuggestionOption = {
   label: string;
   href: string;
   kind: "product" | "category";
-  newTab?: boolean;
 };
 
 function getProductImage(product: ProductListItem) {
@@ -64,9 +66,13 @@ function replaceQuotes(str: string) {
     .replace(/'/g, () => { openSingle = !openSingle; return openSingle ? '\u2018' : '\u2019'; });
 }
 
-export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps) {
+export function SearchBar({
+  hideSubmitButtonOnDesktop = false,
+  autoFocus = false,
+  defaultQuery = "",
+}: SearchBarProps) {
   const router = useRouter();
-  const [query, setQuery] = React.useState("");
+  const [query, setQuery] = React.useState(defaultQuery);
   const [activeIndex, setActiveIndex] = React.useState(-1);
   const [isInputFocused, setIsInputFocused] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -82,20 +88,17 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
       });
       return response.data;
     },
-    enabled: !!debounced && debounced.trim().length >= 2,
+    enabled: isInputFocused && debounced.trim().length >= 2,
   });
 
   const productSuggestions = suggestions.data?.products ?? [];
   const categorySuggestions = suggestions.data?.categories ?? [];
-  // Product options always open in a new tab for user convenience and to avoid losing search context.
   const productOptions: SuggestionOption[] = productSuggestions.slice(0, 6).map((item) => ({
     id: `product-${item.id}`,
     label: item.name,
     href: buildProductPath(item),
     kind: "product",
-    newTab: true, // Always true for products
   }));
-  // Category options open in the same tab for seamless navigation within the site.
   const categoryOptions: SuggestionOption[] = categorySuggestions
     .slice(0, 5)
     .map((item) => ({
@@ -103,7 +106,6 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
       label: item.name,
       href: buildCategoryPath(item.slug),
       kind: "category",
-      newTab: false, // Always false for categories
     }));
   const options = [...productOptions, ...categoryOptions];
 
@@ -112,14 +114,10 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
   const hasSuggestions = options.length > 0;
   const showSuggestions = isInputFocused && hasQuery;
 
-  const handleSelection = (href: string, newTab = false) => {
+  const handleSelection = (href: string) => {
     setQuery("");
     setActiveIndex(-1);
     setIsInputFocused(false);
-    if (newTab) {
-      window.open(href, "_blank", "noopener,noreferrer");
-      return;
-    }
     router.push(href);
   };
 
@@ -136,7 +134,7 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
     event.preventDefault();
     if (activeIndex >= 0 && options[activeIndex]) {
       const selected = options[activeIndex];
-      handleSelection(selected.href, Boolean(selected.newTab));
+      handleSelection(selected.href);
       return;
     }
     handleSearchResults();
@@ -180,6 +178,7 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onFocus={() => setIsInputFocused(true)}
+          autoFocus={autoFocus}
           autoComplete="off"
           enterKeyHint="search"
           onKeyDown={(event) => {
@@ -210,7 +209,7 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
         />
         <button
           type="submit"
-          className={`absolute right-1.5 top-1/2 inline-flex h-9 min-h-9 min-w-[4.5rem] -translate-y-1/2 items-center justify-center rounded-full bg-primary px-3.5 text-xs font-semibold text-white shadow-soft transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+          className={`absolute right-1.5 top-1/2 inline-flex h-9 min-h-9 min-w-[4.5rem] -translate-y-1/2 items-center justify-center rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-soft transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
             hideSubmitButtonOnDesktop ? "lg:hidden" : ""
           }`}
           aria-label="Search"
@@ -227,12 +226,12 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
           aria-label="Search suggestions"
         >
           <div className="mb-4 flex items-center justify-between text-xs text-muted-foreground">
-            <p>{productSuggestions.length} products | {categorySuggestions.length} categories</p>
+            <p aria-live="polite">
+              {suggestions.isFetching
+                ? "Searching..."
+                : `${productSuggestions.length} products, ${categorySuggestions.length} categories`}
+            </p>
           </div>
-
-          {suggestions.isFetching ? (
-            <p className="text-sm text-muted-foreground">Searching...</p>
-          ) : null}
 
           {productSuggestions.length > 0 ? (
             <div>
@@ -253,7 +252,7 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
                             ? "bg-muted text-foreground"
                             : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
                         }`}
-                        onClick={() => handleSelection(buildProductPath(item), true)}
+                        onClick={() => handleSelection(buildProductPath(item))}
                         onMouseEnter={() => setActiveIndex(index)}
                       >
                         <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-md bg-muted">
@@ -274,7 +273,7 @@ export function SearchBar({ hideSubmitButtonOnDesktop = false }: SearchBarProps)
                             {item.primary_category_name || "Product"}
                           </p>
                           <div className="mt-1 flex items-center gap-2">
-                            <p className="text-sm font-semibold">{getProductPrice(item)} {item.currency}</p>
+                            <p className="text-sm font-semibold">{formatMoney(getProductPrice(item), item.currency)}</p>
                             {hasRating && item.average_rating && (
                               <div className="flex items-center gap-1">
                                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />

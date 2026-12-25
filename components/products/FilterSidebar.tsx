@@ -51,7 +51,7 @@ export function FilterSidebar({
     <aside
       className={cn(
         "hidden lg:block overflow-hidden transition-all duration-300",
-        open ? "w-[240px] min-w-[240px] opacity-100" : "w-0 min-w-0 opacity-0",
+        open ? "w-[240px] min-w-[240px] opacity-100" : "-mr-6 w-0 min-w-0 opacity-0",
         className
       )}
     >

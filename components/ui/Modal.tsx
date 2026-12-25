@@ -54,7 +54,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 md:p-10 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] flex items-end justify-center animate-fade-in sm:items-center sm:p-6 md:p-10"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? "modal-title" : undefined}
@@ -70,7 +70,7 @@ export function Modal({
       {/* Modal Card */}
       <div
         className={cn(
-          "relative z-10 w-full overflow-hidden rounded-2xl border border-border/80 bg-background p-6 sm:p-8 shadow-2xl animate-in zoom-in-95 duration-200",
+          "relative z-10 w-full overflow-hidden rounded-t-3xl border border-border/80 bg-background p-5 pb-[calc(1.25rem+var(--safe-bottom))] shadow-2xl sm:rounded-2xl sm:p-8",
           maxWidthMap[maxWidth],
           className
         )}
@@ -78,7 +78,7 @@ export function Modal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           aria-label="Close modal"
         >
           <X className="h-5 w-5" />
@@ -90,7 +90,7 @@ export function Modal({
               {title}
             </h2>
             {description && (
-              <p id="modal-description" className="text-xs text-muted-foreground">
+              <p id="modal-description" className="text-sm text-muted-foreground">
                 {description}
               </p>
             )}
