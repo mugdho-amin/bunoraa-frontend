@@ -20,6 +20,8 @@ type ApiFetchOptions = {
   retries?: number;
   retryDelay?: number;
   timeout?: number;
+  /** Let the request outlive the page (for reports sent while it unloads). */
+  keepalive?: boolean;
 };
 
 const PUBLIC_API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
@@ -360,6 +362,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     suppressError = false,
     suppressErrorStatus = [],
     timeout = DEFAULT_FETCH_TIMEOUT,
+    keepalive,
   } = options;
 
   const url = buildUrl(path, params);
@@ -385,13 +388,16 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const isFormData =
     typeof FormData !== "undefined" && body instanceof FormData;
 
-  const requestId = generateRequestId();
+  // Browser only. Next.js keys its server data cache on every request header, so
+  // a per-call ID on the server turns each `next: { revalidate }` fetch into a
+  // cache miss. The backend assigns its own ID when the header is absent.
+  const requestId = typeof window === "undefined" ? null : generateRequestId();
 
   const init: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {
     method,
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      "X-Request-ID": requestId,
+      ...(requestId ? { "X-Request-ID": requestId } : {}),
       ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...localeHeaders,
@@ -406,6 +412,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
         : undefined,
     cache,
     signal: combinedSignal,
+    ...(keepalive ? { keepalive: true } : {}),
   };
 
   if (next) {
