@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CheckoutSplitScreen as CheckoutPage } from "@/components/checkout/variants";
+import { CheckoutMinimal as CheckoutPage } from "@/components/checkout/variants";
 import { Card } from "@/components/ui/Card";
 
 function CheckoutSkeleton() {

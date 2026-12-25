@@ -1194,6 +1194,13 @@ export type PaymentGateway = {
   instructions?: string | null;
   public_key?: string | null;
   requires_client?: boolean;
+  bank_details?: {
+    bank_name?: string | null;
+    account_name?: string | null;
+    account_number?: string | null;
+    routing_number?: string | null;
+    branch?: string | null;
+  } | null;
 };
 
 export type SavedPaymentMethod = {

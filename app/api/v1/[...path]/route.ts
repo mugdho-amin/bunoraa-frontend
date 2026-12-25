@@ -36,6 +36,7 @@ const ALLOWED_FORWARD_HEADERS = [
   "accept-language",
   "authorization",
   "cookie",
+  "idempotency-key",
   "origin",
   "referer",
   "user-agent",
