@@ -49,6 +49,7 @@ export function PageViewTracker() {
         method: "POST",
         skipAuth: true,
         suppressError: true,
+        keepalive: true,
         body: { event_type: "page_time", page_view_id: pageViewId, metadata: { time_on_page: seconds } },
       });
     };
@@ -69,14 +70,21 @@ export function PageViewTracker() {
       });
       if (!disposed && response.success && response.data?.page_view_id) {
         pageViewId = response.data.page_view_id;
-        sendTime();
+        if (document.visibilityState === "hidden") sendTime();
       }
     };
 
     let idleId: number | null = null;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const intervalId = window.setInterval(sendTime, 10000);
-    document.addEventListener("visibilitychange", accumulateVisibleTime);
+    // Report only when the visitor leaves or hides the page. A repeating timer
+    // here writes to the database for as long as any tab stays open, which
+    // stops the autosuspending Neon compute from ever going idle.
+    const handleVisibilityChange = () => {
+      accumulateVisibleTime();
+      if (document.visibilityState === "hidden") sendTime();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", sendTime);
     const idleApi = globalThis as typeof globalThis & {
       requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
       cancelIdleCallback?: (handle: number) => void;
@@ -90,8 +98,8 @@ export function PageViewTracker() {
     return () => {
       disposed = true;
       sendTime();
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", accumulateVisibleTime);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", sendTime);
       if (idleId !== null && typeof idleApi.cancelIdleCallback === "function") {
         idleApi.cancelIdleCallback(idleId);
       }
