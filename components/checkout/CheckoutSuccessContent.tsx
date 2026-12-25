@@ -12,8 +12,10 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useUiMessages } from "@/components/i18n/useUiMessages";
+import { BankTransferDetails } from "@/components/checkout/BankTransferDetails";
 import { apiFetch } from "@/lib/api";
 import { formatAddressLine } from "@/lib/address";
+import { joinFullName } from "@/lib/checkoutForm";
 import type { OrderDetail } from "@/lib/types";
 import { getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
 import { parseMoney } from "@/lib/money";
@@ -116,11 +118,22 @@ function SuccessContent() {
             ) : orderQuery.data ? (
               <div className="space-y-3 text-sm">
                 <button type="button" className="text-left text-sm text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" onClick={() => handleCopyOrderNumber(orderQuery.data?.order_number)} title="Copy order number">Order #{orderQuery.data.order_number}</button>
-                {orderQuery.data.payment_status && orderQuery.data.payment_status !== "succeeded" ? <p className="text-sm text-amber-600">Payment status: {orderQuery.data.payment_status}</p> : null}
+                {orderQuery.data.payment_status && orderQuery.data.payment_status !== "succeeded" && orderQuery.data.payment_method !== "cod" ? <p className="text-sm text-amber-600">Payment status: {orderQuery.data.payment_status}</p> : null}
                 <p className="text-lg font-semibold">Total {orderQuery.data.total}</p>
+                {orderQuery.data.payment_method === "bank_transfer" ? (
+                  <BankTransferDetails
+                    details={{
+                      bank_name: orderQuery.data.payment_details?.bank_name,
+                      account_name: orderQuery.data.payment_details?.bank_account_name,
+                      account_number: orderQuery.data.payment_details?.bank_account_number,
+                      routing_number: orderQuery.data.payment_details?.bank_routing_number,
+                      branch: orderQuery.data.payment_details?.bank_branch,
+                    }}
+                  />
+                ) : null}
                 <div className="rounded-xl border border-border bg-card p-4">
                   <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{t("shipping_to", "Shipping to")}</p>
-                  <p className="mt-2 font-semibold">{[orderQuery.data.shipping_address?.first_name, orderQuery.data.shipping_address?.last_name].filter(Boolean).join(" ") || "Recipient"}</p>
+                  <p className="mt-2 font-semibold">{joinFullName(orderQuery.data.shipping_address?.first_name, orderQuery.data.shipping_address?.last_name) || "Recipient"}</p>
                   <p className="text-muted-foreground">{formatAddressLine(orderQuery.data.shipping_address)}</p>
                 </div>
               </div>

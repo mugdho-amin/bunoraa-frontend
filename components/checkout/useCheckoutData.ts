@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { parseMoney } from "@/lib/money";
 import { getMetaContentId, trackMetaPixel } from "@/lib/metaPixel";
@@ -246,6 +246,8 @@ export function useCheckoutData(options?: {
   const paymentGatewaysQuery = useQuery({
     queryKey: ["payments", "gateways", derivedGatewayParams],
     queryFn: () => fetchPaymentGateways(derivedGatewayParams),
+    // The key holds the cart total. Keep the list while a new total reloads it.
+    placeholderData: keepPreviousData,
     enabled: Boolean(
       enabled &&
         (derivedGatewayParams?.currency ||
