@@ -41,6 +41,9 @@ const FALLBACK_MESSAGES: Record<string, Partial<Record<UiNamespace, MessageMap>>
     },
     checkout: {
       order_confirmed: "Order confirmed",
+      order_received: "Order received",
+      order_received_simple: "We've received your order.",
+      confirm_before_sending: "We'll contact you to confirm your order before we send it.",
       thank_you: "Thank you for your purchase",
       processing_order_now: "We're processing your order now.",
       processing_your_order: "Processing your order",
@@ -53,8 +56,6 @@ const FALLBACK_MESSAGES: Record<string, Partial<Record<UiNamespace, MessageMap>>
       shipping_to: "Shipping to",
       view_order_details: "View order details",
       view_orders: "View orders",
-      email_updates: "Your order is confirmed. We'll email you with updates.",
-      order_confirmed_simple: "Your order is confirmed.",
     },
     filters: {
       filters: "Filters",
@@ -116,6 +117,9 @@ const FALLBACK_MESSAGES: Record<string, Partial<Record<UiNamespace, MessageMap>>
     },
     checkout: {
       order_confirmed: "অর্ডার নিশ্চিত!",
+      order_received: "অর্ডার পেয়েছি",
+      order_received_simple: "আমরা আপনার অর্ডার পেয়েছি।",
+      confirm_before_sending: "অর্ডারটি পাঠানোর আগে নিশ্চিত করতে আমরা আপনার সঙ্গে যোগাযোগ করব।",
       thank_you: "আপনার অর্ডারের জন্য ধন্যবাদ!",
       processing_order_now: "আপনার অর্ডার প্রক্রিয়াধীন।",
       processing_your_order: "আপনার অর্ডার প্রক্রিয়াধীন",
@@ -128,8 +132,6 @@ const FALLBACK_MESSAGES: Record<string, Partial<Record<UiNamespace, MessageMap>>
       shipping_to: "প্রাপক",
       view_order_details: "অর্ডারের বিস্তারিত দেখুন",
       view_orders: "অর্ডারসমূহ দেখুন",
-      email_updates: "অর্ডার নিশ্চিত! আমরা ইমেইলে আপডেট পাঠাব।",
-      order_confirmed_simple: "আপনার অর্ডার নিশ্চিত হয়েছে!",
     },
     filters: {
       filters: "ফিল্টার",
