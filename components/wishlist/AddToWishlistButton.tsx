@@ -50,7 +50,9 @@ export function AddToWishlistButton({
         push(resolveMessage(response, "Removed from wishlist."), "success");
       } else {
         const response = await addItem.mutateAsync({ productId, variantId });
-        push(resolveMessage(response, "Added to wishlist."), "success");
+        push(resolveMessage(response, "Added to wishlist."), "success", {
+          action: { label: "View", href: "/wishlist/" },
+        });
       }
     } catch {
       push("Could not update wishlist.", "error");

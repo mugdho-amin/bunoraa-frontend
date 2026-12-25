@@ -1,235 +1,169 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { AlertTriangle, Check, Info, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CheckCircle, XCircle, AlertTriangle, Info, X } from "lucide-react";
 
 type ToastVariant = "success" | "error" | "info" | "warning";
-type ToastPosition = "top" | "bottom";
+type ToastAction = { label: string; href: string };
+type ToastOptions = { action?: ToastAction };
 
 type Toast = {
-  id: string;
+  id: number;
   message: string;
   variant: ToastVariant;
-  position: ToastPosition;
+  action?: ToastAction;
   closing?: boolean;
 };
 
 type ToastContextValue = {
-  push: (
-    message: string,
-    variant?: ToastVariant,
-    options?: { position?: ToastPosition }
-  ) => void;
-  dismiss: (id: string) => void;
+  push: (message: string, variant?: ToastVariant, options?: ToastOptions) => void;
+  dismiss: (id: number) => void;
 };
 
 const ToastContext = React.createContext<ToastContextValue | undefined>(undefined);
 
 const MAX_VISIBLE = 3;
-const BASE_DURATION = 4000;
-const CHARS_PER_MS = 12;
-const MIN_DURATION = 3000;
-const MAX_DURATION = 8000;
-const EXIT_ANIMATION_MS = 300;
+const EXIT_ANIMATION_MS = 200;
+const SWIPE_AWAY_PX = 60;
 
-function getDuration(message: string, variant: ToastVariant): number {
-  if (variant === "error" || variant === "warning") {
-    return Math.min(MAX_DURATION, Math.max(6000, BASE_DURATION + message.length * CHARS_PER_MS));
-  }
-  return Math.min(MAX_DURATION, Math.max(MIN_DURATION, BASE_DURATION + message.length * CHARS_PER_MS));
+/** Longer messages, problems and toasts with a link stay up longer. */
+export function getToastDuration(message: string, variant: ToastVariant, hasAction = false): number {
+  const minimum = variant === "error" || variant === "warning" ? 6000 : hasAction ? 5000 : 3500;
+  return Math.min(10000, Math.max(minimum, 2000 + message.length * 60));
 }
 
-const variantConfig: Record<ToastVariant, {
-  icon: React.ElementType;
-  ariaRole: "status" | "alert";
-  iconColor: string;
-  borderClass: string;
-}> = {
-  success: {
-    icon: CheckCircle,
-    ariaRole: "status",
-    iconColor: "text-success",
-    borderClass: "border-l-[3px] border-l-success",
-  },
-  error: {
-    icon: XCircle,
-    ariaRole: "alert",
-    iconColor: "text-destructive",
-    borderClass: "border-l-[3px] border-l-destructive",
-  },
-  warning: {
-    icon: AlertTriangle,
-    ariaRole: "alert",
-    iconColor: "text-warning",
-    borderClass: "border-l-[3px] border-l-warning",
-  },
-  info: {
-    icon: Info,
-    ariaRole: "status",
-    iconColor: "text-primary",
-    borderClass: "border-l-[3px] border-l-primary",
-  },
+// Solid colours with a white mark, so they read the same on every theme.
+const variantConfig: Record<ToastVariant, { icon: LucideIcon; badge: string }> = {
+  success: { icon: Check, badge: "bg-success text-white" },
+  error: { icon: X, badge: "bg-error-600 text-white" },
+  warning: { icon: AlertTriangle, badge: "bg-warning-700 text-white" },
+  info: { icon: Info, badge: "bg-foreground text-background" },
 };
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = React.useState<Toast[]>([]);
-  const timersRef = React.useRef<Map<string, { timer: ReturnType<typeof setTimeout>; remaining: number; pausedAt: number | null }>>(new Map());
-
-  const removeToast = React.useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-    timersRef.current.delete(id);
-  }, []);
-
-  const dismiss = React.useCallback((id: string) => {
-    const entry = timersRef.current.get(id);
-    if (entry) {
-      clearTimeout(entry.timer);
-    }
-    setToasts((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, closing: true } : t))
-    );
-    setTimeout(() => removeToast(id), EXIT_ANIMATION_MS);
-  }, [removeToast]);
-
-  const scheduleDismiss = React.useCallback(
-    (id: string, message: string, variant: ToastVariant) => {
-      const duration = getDuration(message, variant);
-      const timer = setTimeout(() => dismiss(id), duration);
-      timersRef.current.set(id, { timer, remaining: duration, pausedAt: null });
-    },
-    [dismiss]
-  );
-
-  const pauseTimer = React.useCallback((id: string) => {
-    const entry = timersRef.current.get(id);
-    if (!entry || entry.pausedAt) return;
-    clearTimeout(entry.timer);
-    const now = Date.now();
-    entry.remaining = Math.max(1000, entry.remaining - (now - (entry.pausedAt ?? now)));
-    entry.pausedAt = now;
-    timersRef.current.set(id, entry);
-  }, []);
-
-  const resumeTimer = React.useCallback((id: string) => {
-    const entry = timersRef.current.get(id);
-    if (!entry || !entry.pausedAt) return;
-    const elapsed = Date.now() - entry.pausedAt;
-    entry.remaining = Math.max(1000, entry.remaining - elapsed);
-    entry.pausedAt = null;
-    const timer = setTimeout(() => dismiss(id), entry.remaining);
-    entry.timer = timer;
-    timersRef.current.set(id, entry);
-  }, [dismiss]);
-
-  const push = React.useCallback(
-    (
-      message: string,
-      variant: ToastVariant = "info",
-      options?: { position?: ToastPosition }
-    ) => {
-      const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      const position = options?.position || "top";
-
-      setToasts((prev) => {
-        const next = [...prev, { id, message, variant, position }];
-        return next.length > MAX_VISIBLE ? next.slice(-MAX_VISIBLE) : next;
-      });
-
-      scheduleDismiss(id, message, variant);
-    },
-    [scheduleDismiss]
+function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
+  const { icon: Icon, badge } = variantConfig[toast.variant];
+  const cardRef = React.useRef<HTMLDivElement | null>(null);
+  const start = React.useRef<{ x: number; y: number } | null>(null);
+  const [paused, setPaused] = React.useState(false);
+  const remaining = React.useRef(
+    getToastDuration(toast.message, toast.variant, Boolean(toast.action))
   );
 
   React.useEffect(() => {
-    const timers = timersRef.current;
+    if (paused || toast.closing) return;
+    const startedAt = Date.now();
+    const timer = setTimeout(() => onDismiss(toast.id), remaining.current);
     return () => {
-      timers.forEach((entry) => clearTimeout(entry.timer));
+      clearTimeout(timer);
+      remaining.current = Math.max(1000, remaining.current - (Date.now() - startedAt));
     };
-  }, []);
+  }, [onDismiss, paused, toast.closing, toast.id]);
 
-  const topToasts = toasts.filter((t) => t.position === "top");
-  const bottomToasts = toasts.filter((t) => t.position === "bottom");
-
-  const renderToast = (toast: Toast) => {
-    const config = variantConfig[toast.variant];
-    const Icon = config.icon;
-
-    return (
-      <div
-        key={toast.id}
-        role={config.ariaRole}
-        aria-live={config.ariaRole === "alert" ? "assertive" : "polite"}
-        aria-atomic="true"
-        data-state={toast.closing ? "closing" : "open"}
-        className={cn(
-          "toast-item group/toast pointer-events-auto relative flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 pr-9 shadow-lg",
-          "text-sm text-foreground",
-          "max-w-[calc(100vw-1.5rem)] sm:max-w-sm",
-          config.borderClass
-        )}
-        onMouseEnter={() => pauseTimer(toast.id)}
-        onMouseLeave={() => resumeTimer(toast.id)}
-        onFocus={() => pauseTimer(toast.id)}
-        onBlur={() => resumeTimer(toast.id)}
-        tabIndex={0}
-      >
-        {/* Icon */}
-        <Icon
-          size={18}
-          className={cn("shrink-0", config.iconColor)}
-          aria-hidden="true"
-        />
-
-        {/* Content */}
-        <p className="min-w-0 flex-1 leading-snug">{toast.message}</p>
-
-        {/* Close button — inside the toast, top-right */}
-        <button
-          type="button"
-          onClick={() => dismiss(toast.id)}
-          className={cn(
-            "absolute right-2 top-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors",
-            "text-muted-foreground",
-            "hover:bg-destructive/10 hover:text-destructive",
-            "focus:outline-none focus:ring-2 focus:ring-primary/30"
-          )}
-          aria-label="Dismiss"
-        >
-          <X size={12} strokeWidth={2.5} />
-        </button>
-      </div>
-    );
-  };
-
-  const renderContainer = (
-    toasts: Toast[],
-    position: "top" | "bottom"
-  ) => {
-    if (toasts.length === 0) return null;
-
-    return (
-      <div
-        data-toast-root
-        className={cn(
-          "pointer-events-none fixed z-[200] flex flex-col gap-2",
-          "inset-x-0 items-end px-3 sm:px-4",
-          position === "top"
-            ? "top-[calc(var(--safe-top)+var(--header-offset)+0.5rem)]"
-            : "bottom-[calc(var(--mobile-sticky-footer-clearance,0px)+0.75rem)]"
-        )}
-        aria-relevant="additions removals"
-      >
-        {toasts.map((toast) => renderToast(toast))}
-      </div>
-    );
+  const endSwipe = (event: React.PointerEvent) => {
+    if (!start.current) return;
+    const dx = event.clientX - start.current.x;
+    const dy = event.clientY - start.current.y;
+    start.current = null;
+    setPaused(false);
+    if (event.type === "pointerup" && (Math.abs(dx) > SWIPE_AWAY_PX || dy < -SWIPE_AWAY_PX / 2)) {
+      onDismiss(toast.id);
+      return;
+    }
+    if (cardRef.current) cardRef.current.style.transform = "";
   };
 
   return (
-    <ToastContext.Provider value={{ push, dismiss }}>
+    <div
+      ref={cardRef}
+      role={toast.variant === "error" || toast.variant === "warning" ? "alert" : "status"}
+      aria-atomic="true"
+      data-state={toast.closing ? "closing" : "open"}
+      className="toast-item pointer-events-auto flex w-full touch-none items-center gap-3 rounded-2xl border border-border bg-card py-2 pl-3 pr-1.5 text-sm text-foreground shadow-premium sm:w-[22rem]"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse") return;
+        if ((event.target as HTMLElement).closest("button, a")) return;
+        start.current = { x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        setPaused(true);
+      }}
+      onPointerMove={(event) => {
+        if (!start.current || !cardRef.current) return;
+        const dx = event.clientX - start.current.x;
+        const dy = Math.min(0, event.clientY - start.current.y);
+        cardRef.current.style.transform = `translate(${dx}px, ${dy}px)`;
+      }}
+      onPointerUp={endSwipe}
+      onPointerCancel={endSwipe}
+    >
+      <span
+        className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full", badge)}
+        aria-hidden="true"
+      >
+        <Icon className="h-4 w-4" strokeWidth={2.5} />
+      </span>
+      <p className="min-w-0 flex-1 break-words py-1.5 font-medium leading-snug">{toast.message}</p>
+      {toast.action ? (
+        <Link
+          href={toast.action.href}
+          onClick={() => onDismiss(toast.id)}
+          className="flex h-11 shrink-0 items-center rounded-full px-3 font-semibold text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          {toast.action.label}
+        </Link>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => onDismiss(toast.id)}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        aria-label="Dismiss"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [toasts, setToasts] = React.useState<Toast[]>([]);
+  const nextId = React.useRef(0);
+
+  const dismiss = React.useCallback((id: number) => {
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, closing: true } : t)));
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), EXIT_ANIMATION_MS);
+  }, []);
+
+  const push = React.useCallback(
+    (message: string, variant: ToastVariant = "info", options?: ToastOptions) => {
+      const id = (nextId.current += 1);
+      setToasts((prev) => [
+        // The same message again replaces the first one instead of stacking.
+        ...prev.filter((t) => t.message !== message || t.variant !== variant),
+        { id, message, variant, action: options?.action },
+      ].slice(-MAX_VISIBLE));
+    },
+    []
+  );
+
+  const value = React.useMemo(() => ({ push, dismiss }), [push, dismiss]);
+
+  return (
+    <ToastContext.Provider value={value}>
       {children}
-      {renderContainer(topToasts, "top")}
-      {renderContainer(bottomToasts, "bottom")}
+      <div
+        className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+var(--header-offset)+0.5rem)] z-[200] flex flex-col items-center gap-2 px-3 sm:items-end sm:px-4 print:hidden"
+        role="region"
+        aria-label="Messages"
+      >
+        {toasts.map((toast) => (
+          <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} />
+        ))}
+      </div>
     </ToastContext.Provider>
   );
 }

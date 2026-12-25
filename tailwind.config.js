@@ -232,6 +232,8 @@ module.exports = {
                 'slide-in-left': 'slideInLeft 0.35s var(--ease-out-expo)',
                 'slide-in-right': 'slideInRight 0.35s var(--ease-out-expo)',
                 'scale-in': 'scaleIn 0.25s var(--ease-out-expo)',
+                'sheet-in': 'sheetIn 0.35s var(--ease-out-expo)',
+                'drawer-in': 'drawerIn 0.35s var(--ease-out-expo)',
                 'bounce-soft': 'bounceSoft 0.5s ease-out',
                 'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
                 'shimmer': 'shimmer 1.8s linear infinite',
@@ -245,6 +247,14 @@ module.exports = {
                 fadeOut: {
                     '0%': { opacity: '1' },
                     '100%': { opacity: '0' },
+                },
+                sheetIn: {
+                    '0%': { transform: 'translateY(100%)' },
+                    '100%': { transform: 'translateY(0)' },
+                },
+                drawerIn: {
+                    '0%': { transform: 'translateX(100%)' },
+                    '100%': { transform: 'translateX(0)' },
                 },
                 slideInUp: {
                     '0%': { transform: 'translateY(16px)', opacity: '0' },

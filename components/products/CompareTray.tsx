@@ -5,7 +5,6 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { getCompareItems, removeCompareItem, clearCompareItems } from "@/lib/compare";
-import { formatMoney } from "@/lib/money";
 
 export function CompareTray() {
   const [items, setItems] = React.useState(getCompareItems());
@@ -21,46 +20,37 @@ export function CompareTray() {
 
   return (
     <div
-      className="compare-tray fixed inset-x-3 z-40 mx-auto max-w-4xl rounded-2xl border border-border/80 bg-card/95 p-3 shadow-premium backdrop-blur-xl sm:inset-x-auto sm:left-1/2 sm:w-[95%] sm:-translate-x-1/2 sm:p-4"
+      className="compare-tray fixed bottom-4 left-3 right-[4.75rem] z-40 flex animate-fade-in items-center gap-1 rounded-2xl border border-border bg-card p-2 pl-4 lg:gap-3 text-foreground shadow-premium lg:left-1/2 lg:right-auto lg:max-w-[min(56rem,calc(100vw-20rem))] lg:-translate-x-1/2"
       role="region"
       aria-label="Compare products"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex max-w-full gap-2 overflow-x-auto scrollbar-hide sm:flex-wrap sm:items-center sm:gap-3">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-border/80 bg-background px-3 py-1.5 text-xs shadow-xs"
+      <p className="min-w-0 flex-1 truncate text-sm font-medium lg:hidden">
+        {items.length === 1 ? "1 item" : `${items.length} items`}
+      </p>
+      <ul className="hidden min-w-0 flex-1 gap-2 overflow-x-auto scrollbar-hide lg:flex">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1 text-sm"
+          >
+            <span className="max-w-[10rem] truncate">{item.name}</span>
+            <button
+              type="button"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-background hover:text-foreground"
+              onClick={() => removeCompareItem(item.id)}
+              aria-label={`Remove ${item.name} from compare`}
             >
-              <span className="max-w-[140px] truncate font-medium sm:max-w-[160px]">{item.name}</span>
-              <button
-                type="button"
-                className="flex h-7 w-7 min-h-7 min-w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                onClick={() => {
-                  removeCompareItem(item.id);
-                  setItems(getCompareItems());
-                }}
-                aria-label={`Remove ${item.name} from compare`}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => clearCompareItems()}>
-            Clear
-          </Button>
-          <Button asChild size="sm" variant="primary-gradient" className="flex-1 sm:flex-none">
-            <Link href="/compare/">Compare ({items.length})</Link>
-          </Button>
-          <div className="hidden text-xs text-muted-foreground sm:block">
-            {items[0]?.current_price
-              ? `Starting at ${formatMoney(items[0]?.current_price, items[0]?.currency || "USD")}`
-              : ""}
-          </div>
-        </div>
-      </div>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button variant="ghost" size="sm" className="rounded-full px-3" onClick={() => clearCompareItems()}>
+        Clear
+      </Button>
+      <Button asChild size="sm" className="rounded-full">
+        <Link href="/compare/">Compare</Link>
+      </Button>
     </div>
   );
 }

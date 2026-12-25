@@ -14,7 +14,6 @@ import {
   Search,
   X,
   Loader2,
-  RefreshCw,
   Settings,
   Inbox,
   CreditCard,
@@ -28,6 +27,9 @@ import { cn } from "@/lib/utils";
 import { useNotifications, type NotificationFilters } from "@/components/notifications/useNotifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useToast } from "@/components/ui/ToastProvider";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
@@ -51,38 +53,10 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
   alert: AlertTriangle,
 };
 
-const TYPE_COLORS: Record<string, string> = {
-  order: "text-blue-600 dark:text-blue-400",
-  promotion: "text-amber-600 dark:text-amber-400",
-  system: "text-zinc-500 dark:text-zinc-400",
-  marketing: "text-violet-600 dark:text-violet-400",
-  transactional: "text-emerald-600 dark:text-emerald-400",
-  custom: "text-zinc-500 dark:text-zinc-400",
-  alert: "text-rose-600 dark:text-rose-400",
-};
-
-const TYPE_BG: Record<string, string> = {
-  order: "bg-blue-50 dark:bg-blue-500/10",
-  promotion: "bg-amber-50 dark:bg-amber-500/10",
-  system: "bg-zinc-100 dark:bg-zinc-500/10",
-  marketing: "bg-violet-50 dark:bg-violet-500/10",
-  transactional: "bg-emerald-50 dark:bg-emerald-500/10",
-  custom: "bg-zinc-100 dark:bg-zinc-500/10",
-  alert: "bg-rose-50 dark:bg-rose-500/10",
-};
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function getTypeKey(note: NotificationItem): string {
   return (note.type || note.category || "system").toLowerCase();
-}
-
-function getTypeColor(note: NotificationItem): string {
-  return TYPE_COLORS[getTypeKey(note)] || "text-zinc-500 dark:text-zinc-400";
-}
-
-function getTypeBg(note: NotificationItem): string {
-  return TYPE_BG[getTypeKey(note)] || "bg-zinc-100 dark:bg-zinc-500/10";
 }
 
 function formatRelativeTime(dateStr?: string | null): string {
@@ -193,8 +167,7 @@ function NotificationRow({
 }) {
   const isUnread = !note.is_read;
   const IconComponent = TYPE_ICONS[getTypeKey(note)] ?? Bell;
-  const iconColor = getTypeColor(note);
-  const iconBg = getTypeBg(note);
+  const isAlert = getTypeKey(note) === "alert";
   const [showMenu, setShowMenu] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -205,20 +178,48 @@ function NotificationRow({
         setShowMenu(false);
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setShowMenu(false);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [showMenu]);
+
+  const text = (
+    <>
+      <span
+        className={cn(
+          "block text-sm leading-snug",
+          isUnread ? "font-semibold text-foreground" : "font-medium text-foreground/80"
+        )}
+      >
+        {note.title || "Notification"}
+      </span>
+      {note.message ? (
+        <span className="mt-0.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          {note.message}
+        </span>
+      ) : null}
+      <span className="mt-1 block text-xs text-muted-foreground">
+        {formatRelativeTime(note.created_at)}
+      </span>
+    </>
+  );
 
   return (
     <div
       className={cn(
-        "group relative flex items-center gap-3.5 rounded-xl px-4 py-3.5 transition-colors duration-150",
+        "group relative flex items-start gap-3 rounded-2xl py-3 pl-3 pr-1 transition-colors duration-150 sm:pl-4",
         "hover:bg-muted/50",
-        isUnread && "bg-primary/[0.03]"
+        isUnread && "bg-primary/5"
       )}
     >
       {/* Checkbox */}
-      <label className="relative flex shrink-0 items-center">
+      <label className="relative -my-1 -ml-2 flex h-11 w-8 shrink-0 cursor-pointer items-center justify-center">
         <input
           type="checkbox"
           checked={selected}
@@ -243,40 +244,37 @@ function NotificationRow({
       <div
         className={cn(
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-          iconBg
+          isAlert
+            ? "bg-destructive/10 text-destructive"
+            : isUnread
+              ? "bg-primary/10 text-primary"
+              : "bg-muted text-muted-foreground"
         )}
       >
-        <IconComponent className={cn("h-[18px] w-[18px]", iconColor)} strokeWidth={1.8} />
+        <IconComponent className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </div>
 
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p
-              className={cn(
-                "text-sm leading-snug",
-                isUnread ? "font-semibold text-foreground" : "font-medium text-foreground/80"
-              )}
+          {note.url ? (
+            <Link
+              href={note.url}
+              onClick={() => {
+                if (isUnread) onMarkRead(note.id);
+              }}
+              className="min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-              {note.title || "Notification"}
-            </p>
-            {note.message && (
-              <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
-                {note.message}
-              </p>
-            )}
-          </div>
+              {text}
+            </Link>
+          ) : (
+            <div className="min-w-0 flex-1">{text}</div>
+          )}
 
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Timestamp */}
-            <span className="whitespace-nowrap text-xs text-muted-foreground/70">
-              {formatRelativeTime(note.created_at)}
-            </span>
-
+          <div className="flex shrink-0 items-center">
             {/* Unread dot */}
             {isUnread && (
-              <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-primary" role="img" aria-label="Unread" />
             )}
 
             {/* Overflow menu */}
@@ -284,18 +282,21 @@ function NotificationRow({
               <button
                 type="button"
                 onClick={() => setShowMenu(!showMenu)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground/50 opacity-0 transition-all hover:bg-muted hover:text-foreground group-hover:opacity-100"
-                aria-label="More actions"
+                className="-my-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                aria-label={`Actions for ${note.title || "notification"}`}
+                aria-haspopup="menu"
+                aria-expanded={showMenu}
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
               {showMenu && (
-                <div className="absolute right-0 top-full z-10 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
+                <div className="absolute right-0 top-full z-20 mt-1 w-52 origin-top-right animate-scale-in overflow-hidden rounded-2xl border border-border bg-card p-1.5 shadow-premium" role="menu">
                   {note.url && (
                     <Link
                       href={note.url}
                       onClick={() => setShowMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                      className="flex items-center min-h-11 gap-3 rounded-xl px-3 text-sm text-foreground hover:bg-muted"
+                      role="menuitem"
                     >
                       <Info className="h-4 w-4 text-muted-foreground" />
                       View details
@@ -305,7 +306,8 @@ function NotificationRow({
                     <button
                       type="button"
                       onClick={() => { onMarkRead(note.id); setShowMenu(false); }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                      className="flex w-full items-center min-h-11 gap-3 rounded-xl px-3 text-sm text-foreground hover:bg-muted"
+                      role="menuitem"
                     >
                       <CheckCheck className="h-4 w-4 text-muted-foreground" />
                       Mark as read
@@ -314,7 +316,8 @@ function NotificationRow({
                   <button
                     type="button"
                     onClick={() => { onArchive(note.id); setShowMenu(false); }}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-muted"
+                    className="flex w-full items-center min-h-11 gap-3 rounded-xl px-3 text-sm text-foreground hover:bg-muted"
+                      role="menuitem"
                   >
                     <Archive className="h-4 w-4 text-muted-foreground" />
                     {note.is_archived ? "Restore" : "Archive"}
@@ -323,7 +326,8 @@ function NotificationRow({
                   <button
                     type="button"
                     onClick={() => { onDelete(note.id); setShowMenu(false); }}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-destructive hover:bg-destructive/10"
+                    role="menuitem"
                   >
                     <Trash2 className="h-4 w-4" />
                     Delete
@@ -347,6 +351,9 @@ export function NotificationsPageContent() {
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
 
   const queryClient = useQueryClient();
+  const { push } = useToast();
+  const confirm = useConfirm();
+  const reportFailure = () => push("Could not update your notifications. Try again.", "error");
 
   const hookFilters = React.useMemo<NotificationFilters>(() => {
     if (activeTab === "unread") return { unread: true };
@@ -434,12 +441,22 @@ export function NotificationsPageContent() {
 
   const handleMarkSelectedRead = () => {
     if (selectedIds.size === 0) return;
-    markRead.mutate(Array.from(selectedIds));
+    markRead.mutate(Array.from(selectedIds), { onSuccess: clearSelection, onError: reportFailure });
+  };
+
+  const deleteNotifications = async (ids: string[]) => {
+    const confirmed = await confirm({
+      title: ids.length === 1 ? "Delete this notification?" : `Delete ${ids.length} notifications?`,
+      description: "You can't get it back. Archive keeps it out of the way instead.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (confirmed) deleteMutation.mutate(ids, { onError: reportFailure });
   };
 
   const handleDeleteSelected = () => {
     if (selectedIds.size === 0) return;
-    deleteMutation.mutate(Array.from(selectedIds));
+    void deleteNotifications(Array.from(selectedIds));
   };
 
   // ── Render ──────────────────────────────────────────────────────────────
@@ -449,9 +466,9 @@ export function NotificationsPageContent() {
       title="Notifications"
       description="Sign in to view your notifications."
     >
-      <div className="mx-auto w-full max-w-3xl px-[var(--page-gutter)] py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-3xl px-[var(--page-gutter)] py-5 sm:py-10">
         {/* Header */}
-        <div className="mb-8">
+        <div className="mb-5 sm:mb-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -467,7 +484,8 @@ export function NotificationsPageContent() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => markAllRead.mutate()}
+                onClick={() => markAllRead.mutate(undefined, { onError: reportFailure })}
+                aria-label="Mark all read"
                 disabled={markAllRead.isPending || unreadCount === 0}
               >
                 {markAllRead.isPending ? (
@@ -480,7 +498,7 @@ export function NotificationsPageContent() {
               <Button
                 asChild
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 aria-label="Notification preferences"
               >
                 <Link href="/account/notifications/">
@@ -494,7 +512,7 @@ export function NotificationsPageContent() {
         {/* Tabs + Search */}
         <div className="mb-6 space-y-4">
           {/* Tabs */}
-          <div className="flex gap-1 rounded-xl bg-muted/60 p-1">
+          <div className="flex gap-1 rounded-full bg-muted p-1">
             {TABS.map((tab) => {
               const isActive = activeTab === tab;
               const label = tab === "all" ? "All" : "Unread";
@@ -506,7 +524,7 @@ export function NotificationsPageContent() {
                   type="button"
                   onClick={() => { setActiveTab(tab); clearSelection(); }}
                   className={cn(
-                    "relative flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-all",
+                    "relative flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-all",
                     isActive
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -544,7 +562,7 @@ export function NotificationsPageContent() {
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -555,16 +573,12 @@ export function NotificationsPageContent() {
 
         {/* Bulk actions */}
         {selectedIds.size > 0 && (
-          <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5">
+          <div className="sticky top-[calc(var(--header-offset)+0.5rem)] z-10 mb-4 flex flex-wrap items-center gap-x-3 rounded-2xl border border-border bg-card py-1.5 pl-4 pr-1.5 shadow-soft-lg">
             <span className="text-sm font-medium text-foreground">
               {selectedIds.size} selected
             </span>
-            <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="sm" onClick={toggleSelectAll}>
-                {isAllSelected ? "Deselect all" : "Select all"}
-              </Button>
-              <div className="mx-1 h-4 w-px bg-border/60" />
-              <Button variant="ghost" size="sm" onClick={handleMarkSelectedRead} disabled={markRead.isPending}>
+            <div className="ml-auto flex items-center">
+              <Button variant="ghost" size="sm" className="rounded-full px-3" onClick={handleMarkSelectedRead} disabled={markRead.isPending}>
                 {markRead.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
                 Mark read
               </Button>
@@ -573,7 +587,7 @@ export function NotificationsPageContent() {
                 size="sm"
                 onClick={handleDeleteSelected}
                 disabled={deleteMutation.isPending}
-                className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                className="rounded-full px-3 text-destructive hover:bg-destructive/10"
               >
                 {deleteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 Delete
@@ -589,48 +603,31 @@ export function NotificationsPageContent() {
         {notificationsQuery.isLoading ? (
           <NotificationSkeleton />
         ) : notificationsQuery.isError ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-border/60 bg-card py-20 text-center">
-            <AlertTriangle className="mb-4 h-10 w-10 text-amber-500" strokeWidth={1.5} />
-            <h2 className="text-base font-semibold text-foreground">Failed to load notifications</h2>
-            <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-              Something went wrong while fetching your notifications.
-            </p>
-            <Button variant="secondary" size="sm" className="mt-5" onClick={() => notificationsQuery.refetch()} loading={notificationsQuery.isRefetching}>
-              <RefreshCw className="h-4 w-4" />
-              Try again
-            </Button>
-          </div>
+          <EmptyState
+            icon={AlertTriangle}
+            title="We couldn't load your notifications"
+            description="Check your connection and try again."
+            actionLabel="Try again"
+            onAction={() => notificationsQuery.refetch()}
+          />
         ) : visibleNotifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-border/60 bg-card py-20 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-              {searchQuery ? (
-                <Search className="h-7 w-7 text-muted-foreground/60" strokeWidth={1.5} />
-              ) : (
-                <BellOff className="h-7 w-7 text-muted-foreground/60" strokeWidth={1.5} />
-              )}
-            </div>
-            <h2 className="text-base font-semibold text-foreground">
-              {searchQuery ? "No results found" : activeTab === "unread" ? "No unread notifications" : "You're all caught up"}
-            </h2>
-            <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-              {searchQuery
-                ? "Try a different search term."
-                : activeTab === "unread"
-                  ? "All caught up — nothing new to review."
-                  : "We'll notify you when there are updates on your orders and account."}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              {searchQuery ? (
-                <Button variant="secondary" size="sm" onClick={() => setSearchQuery("")}>
-                  Clear search
-                </Button>
-              ) : (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href="/products/">Browse products</Link>
-                </Button>
-              )}
-            </div>
-          </div>
+          searchQuery ? (
+            <EmptyState
+              icon={Search}
+              title="No matching notifications"
+              description="Try a different search word."
+              actionLabel="Clear search"
+              onAction={() => setSearchQuery("")}
+            />
+          ) : (
+            <EmptyState
+              icon={BellOff}
+              title={activeTab === "unread" ? "Nothing unread" : "No notifications yet"}
+              description="Updates about your orders and account will show up here."
+              actionLabel="Browse products"
+              actionHref="/products/"
+            />
+          )
         ) : (
           <div className="space-y-6">
             {/* Select all */}
@@ -672,9 +669,9 @@ export function NotificationsPageContent() {
                       note={note}
                       selected={selectedIds.has(note.id)}
                       onToggle={toggleSelect}
-                      onMarkRead={(id) => markRead.mutate([id])}
-                      onArchive={(id) => archiveMutation.mutate([id])}
-                      onDelete={(id) => deleteMutation.mutate([id])}
+                      onMarkRead={(id) => markRead.mutate([id], { onError: reportFailure })}
+                      onArchive={(id) => archiveMutation.mutate([id], { onError: reportFailure })}
+                      onDelete={(id) => void deleteNotifications([id])}
                     />
                   ))}
                 </div>

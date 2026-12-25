@@ -18,12 +18,11 @@ export function NotificationBell({
         "relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/80 bg-card/90 text-sm leading-none text-foreground shadow-soft transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className
       )}
-      aria-label="Notifications"
+      aria-label={count > 0 ? `Notifications, ${count} unread` : "Notifications"}
     >
       <Bell aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
-      <span className="sr-only">Notifications</span>
       {count > 0 ? (
-        <span className="absolute -right-2 -top-2 max-w-[3rem] truncate rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-foreground shadow-xs ring-2 ring-background">
           {count > 99 ? "99+" : count}
         </span>
       ) : null}

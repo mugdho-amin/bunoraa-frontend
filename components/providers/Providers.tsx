@@ -11,6 +11,7 @@ import { AccessibilityProvider } from "@/components/providers/AccessibilityProvi
 import { SiteSettingsProvider } from "@/components/providers/SiteSettingsProvider";
 import { MaintenanceOverlay } from "@/components/layout/MaintenanceOverlay";
 import { ToastProvider } from "@/components/ui/ToastProvider";
+import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
 import { LanguageSynchronizer } from "@/components/providers/LanguageSynchronizer";
 import { initPerformanceMonitoring } from "@/lib/performance";
 
@@ -83,6 +84,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <SiteSettingsProvider>
       <ThemeProvider>
         <ToastProvider>
+          <ConfirmProvider>
           <QueryProvider>
             <AuthProvider>
               <AccessibilityProvider>
@@ -98,6 +100,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </AccessibilityProvider>
             </AuthProvider>
           </QueryProvider>
+          </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
     </SiteSettingsProvider>

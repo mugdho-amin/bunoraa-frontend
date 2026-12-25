@@ -13,6 +13,7 @@ import { useMediaUrl } from "@/components/providers/SiteSettingsProvider";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ImagePlaceholder, SafeImage } from "@/components/ui/SafeImage";
 import { ProductGrid } from "@/components/products/ProductGrid";
@@ -382,6 +383,7 @@ function CartItemRow({
 
 export function CartPage() {
   const { push } = useToast();
+  const confirm = useConfirm();
   const { hasToken } = useAuthContext();
   const {
     cartQuery,
@@ -706,7 +708,14 @@ export function CartPage() {
   };
 
   const handleClearCart = async () => {
-    if (!window.confirm("Clear all items from your bag?")) return;
+    const confirmed = await confirm({
+      title: "Empty your bag?",
+      description: "Everything in it will be removed.",
+      confirmLabel: "Empty bag",
+      cancelLabel: "Keep items",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await clearCart.mutateAsync();
       push("Bag cleared.", "info");
@@ -1022,6 +1031,7 @@ export function CartPage() {
         shareState={shareState}
         onShareStateChange={setShareState}
         shareResult={shareResult}
+        isSharing={shareCart.isPending}
         onShare={handleShareCart}
         onCopyLink={handleCopyShare}
       />

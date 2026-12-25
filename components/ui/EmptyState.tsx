@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { PackageOpen, SearchX, Inbox, type LucideIcon } from "lucide-react";
@@ -41,20 +42,20 @@ export function EmptyState({
       className={cn(
         "flex flex-col items-center justify-center text-center",
         compact
-          ? "rounded-2xl border border-dashed border-border/80 bg-card/40 px-4 py-8"
-          : "rounded-3xl border border-dashed border-border/80 bg-gradient-to-b from-muted/40 to-card/30 px-5 py-12 sm:px-8 sm:py-16",
+          ? "px-4 py-8"
+          : "px-5 py-12 sm:py-16",
         className
       )}
       role="status"
     >
       <div
         className={cn(
-          "mb-4 flex items-center justify-center rounded-2xl bg-primary/8 text-primary",
-          compact ? "h-12 w-12" : "h-14 w-14 sm:h-16 sm:w-16"
+          "mb-4 flex items-center justify-center rounded-full bg-primary/10 text-primary",
+          compact ? "h-12 w-12" : "h-16 w-16"
         )}
       >
         <Icon
-          className={compact ? "h-6 w-6" : "h-7 w-7 sm:h-8 sm:w-8"}
+          className={compact ? "h-6 w-6" : "h-7 w-7"}
           strokeWidth={1.6}
           aria-hidden="true"
         />
@@ -82,14 +83,14 @@ export function EmptyState({
         <div className="mt-6 flex w-full max-w-xs flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
           {actionLabel ? (
             actionHref ? (
-              <Button asChild variant="primary" size={compact ? "sm" : "md"} className="w-full sm:w-auto">
-                <a href={actionHref}>{actionLabel}</a>
+              <Button asChild variant="primary" size={compact ? "sm" : "md"} className="w-full rounded-full sm:w-auto">
+                <Link href={actionHref} onClick={onAction}>{actionLabel}</Link>
               </Button>
             ) : (
               <Button
                 variant="primary"
                 size={compact ? "sm" : "md"}
-                className="w-full sm:w-auto"
+                className="w-full rounded-full sm:w-auto"
                 onClick={onAction}
               >
                 {actionLabel}
@@ -100,7 +101,7 @@ export function EmptyState({
             <Button
               variant="secondary"
               size={compact ? "sm" : "md"}
-              className="w-full sm:w-auto"
+              className="w-full rounded-full sm:w-auto"
               onClick={onSecondary}
             >
               {secondaryLabel}

@@ -3,9 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { ImagePlaceholder, SafeImage } from "@/components/ui/SafeImage";
-import { Minus, Plus, Trash2, Truck, X } from "lucide-react";
+import { CircleAlert, Handbag, Minus, Plus, Trash2, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useCart } from "@/components/cart/useCart";
 import { useUiMessages } from "@/components/i18n/useUiMessages";
 import { useSiteSettings, useMediaUrl } from "@/components/providers/SiteSettingsProvider";
@@ -38,12 +40,55 @@ export function MiniCart({
     setCurrencyConfig(prev => ({ ...prev, symbol: siteSettings?.currency_symbol || prev.symbol }));
   }, [siteSettings?.currency_symbol]);
 
+  const header = (
+    <div className="flex shrink-0 items-center justify-between border-b border-border py-2 pl-5 pr-3">
+      <h2 className="text-lg font-semibold tracking-tight">{title || t("bag_title", "Your bag")}</h2>
+      {onClose ? (
+        <button
+          type="button"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          onClick={onClose}
+          aria-label="Close shopping bag"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+
   if (cartQuery.isLoading) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading your bag...</div>;
+    return (
+      <div className={cn("flex h-full flex-col", className)} role="status" aria-label="Loading your bag">
+        {header}
+        <div className="space-y-5 p-5">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex gap-3">
+              <Skeleton className="h-24 w-[4.5rem] shrink-0" />
+              <div className="flex-1 space-y-2 pt-1">
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-4 w-1/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (cartQuery.isError || !cartQuery.data) {
-    return <div className="p-6 text-sm text-red-500">Error loading cart. Please try again.</div>;
+    return (
+      <div className={cn("flex h-full flex-col", className)}>
+        {header}
+        <EmptyState
+          icon={CircleAlert}
+          className="flex-1"
+          title="We couldn't load your bag"
+          description="Your items are safe. Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => cartQuery.refetch()}
+        />
+      </div>
+    );
   }
 
   const cart = cartQuery.data;
@@ -77,44 +122,26 @@ export function MiniCart({
 
   if (cart.items.length === 0) {
     return (
-      <div className={cn("flex h-full flex-col justify-between p-5", className)}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-base font-semibold">{title || t("bag_title", "Your bag")}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">{t("empty_bag_text", "You have no item in your bag.")}</p>
-          </div>
-          {onClose ? (
-            <button
-              type="button"
-              className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-              onClick={onClose}
-              aria-label="Close shopping bag"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+      <div className={cn("flex h-full flex-col", className)}>
+        {header}
+        <EmptyState
+          icon={Handbag}
+          className="flex-1"
+          title={t("empty_bag_title", "Your bag is empty")}
+          description="Things you add will wait for you here."
+          actionLabel="Browse products"
+          actionHref="/products/"
+          onAction={onClose}
+        />
       </div>
     );
   }
 
   return (
     <div className={cn("flex h-full flex-col", className)}>
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h3 className="text-base font-semibold">{title || t("bag_title", "Your bag")}</h3>
-        {onClose ? (
-          <button
-            type="button"
-            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-            onClick={onClose}
-            aria-label="Close shopping bag"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
+      {header}
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-4" aria-busy={isMutating}>
+      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5" aria-busy={isMutating}>
         {cart.items.map((item) => {
           const isBundle = item.cart_item_type === "bundle";
           const itemLink = isBundle && item.bundle_slug
@@ -201,12 +228,12 @@ export function MiniCart({
         )}
         {mutationError ? <p className="text-xs text-destructive" role="alert">Could not update your bag. Please try again.</p> : null}
         <div className="grid grid-cols-2 gap-2 pt-1">
-          <Button asChild variant="secondary" className="h-11 w-full text-sm font-semibold">
+          <Button asChild variant="secondary" className="h-12 w-full rounded-full px-3 text-sm font-semibold">
             <Link href="/cart/" onClick={handleClose}>
               {t("view_bag", "View Bag")}
             </Link>
           </Button>
-          <Button asChild variant="primary" className="h-11 w-full text-sm font-semibold">
+          <Button asChild variant="primary" className="h-12 w-full rounded-full px-3 text-sm font-semibold">
             <Link href="/checkout/" onClick={handleClose}>
               {t("checkout", "Checkout")}
             </Link>

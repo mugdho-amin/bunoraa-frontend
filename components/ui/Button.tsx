@@ -62,7 +62,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       "disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed",
       variantClasses[variant],
       sizeClasses[size],
-      loading && "relative text-transparent",
+      loading && "relative",
       className
     );
 
@@ -90,7 +90,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80" />
           </span>
         ) : null}
-        {children}
+        {loading ? <span className="invisible contents">{children}</span> : children}
       </button>
     );
   }

@@ -30,8 +30,6 @@ import { useCart } from "@/components/cart/useCart";
 import { useAuthContext } from "@/components/providers/AuthProvider";
 import { useWishlist } from "@/components/wishlist/useWishlist";
 import { useNotifications } from "@/components/notifications/useNotifications";
-import { useToast } from "@/components/ui/ToastProvider";
-import { useUiMessages } from "@/components/i18n/useUiMessages";
 import { OPEN_CART_EVENT } from "@/lib/appNav";
 
 const CartDrawer = dynamic(
@@ -72,8 +70,6 @@ export function HeaderClient() {
   const [open, setOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
-  const { push } = useToast();
-  const { t } = useUiMessages("cart");
   const {
     hasToken,
     profileQuery,
@@ -140,21 +136,7 @@ export function HeaderClient() {
     setMounted(true);
   }, []);
 
-  React.useEffect(() => {
-    if (!mounted) return;
-    if (count <= 0) return;
-    if (typeof window === "undefined") return;
-    const key = "cart_prompt_shown";
-    if (window.sessionStorage.getItem(key)) return;
-    // Phones and tablets show the count on the tab bar; there the toast only covers the page.
-    if (window.matchMedia("(max-width: 1023px)").matches) return;
-    // Pointless on the bag and checkout pages: the items are already in view.
-    if (/^\/(cart|checkout)\//.test(`${pathname}/`)) return;
-    push(t("items_waiting_notice", "You have items waiting in your bag."), "info");
-    window.sessionStorage.setItem(key, "true");
-  }, [count, mounted, pathname, push, t]);
-
-  // Removed auto-close logic to allow CartDrawer to show empty state like Etsy/Aarong
+  const closeCart = React.useCallback(() => setOpen(false), []);
 
   React.useEffect(() => {
     if (!menuOpen) return;
@@ -545,11 +527,7 @@ export function HeaderClient() {
         ) : null}
       </div>
       {open ? (
-        <CartDrawer 
-          isOpen={open} 
-          onClose={() => setOpen(false)} 
-          itemCount={cartQuery.data?.item_count ?? cartQuery.data?.items?.length ?? 0}
-        />
+        <CartDrawer isOpen={open} onClose={closeCart} />
       ) : null}
     </div>
   );

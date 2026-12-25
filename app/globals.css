@@ -124,6 +124,7 @@
     /* Brighter brand hues for text/icons on dark surfaces;
        *-foreground stays near-black for filled buttons (AA white-on-bright fails). */
     --background: 20 12% 6%;
+    --destructive: 0 85% 67%;
     --foreground: 30 16% 97%;
     --primary: 16 82% 58%;
     --primary-foreground: 20 14% 8%;
@@ -146,6 +147,7 @@
 
   .moonlight {
     --background: 222 35% 9%;
+    --destructive: 0 85% 67%;
     --foreground: 210 40% 97%;
     --primary: 200 84% 54%;
     --primary-foreground: 222 40% 8%;
@@ -444,58 +446,33 @@
     }
   }
 
-  html.cart-drawer-open body > :not([data-cart-drawer-root]):not([data-toast-root]):not(script) {
-    filter: blur(6px);
-    transition: filter 0.2s ease;
+  /* ── Pop-ups: one backdrop for every dialog, sheet and drawer ── */
+  .overlay-backdrop {
+    @apply absolute inset-0 animate-fade-in bg-black/50;
   }
 
   /* ── Toast animations ── */
-  @keyframes toast-slide-in {
-    0% {
+  @keyframes toast-in {
+    from {
       opacity: 0;
-      transform: translateX(calc(100% + 1rem)) scale(0.96);
-    }
-    100% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
+      transform: translateY(-0.75rem) scale(0.97);
     }
   }
 
-  @keyframes toast-slide-out {
-    0% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
-    100% {
+  @keyframes toast-out {
+    to {
       opacity: 0;
-      transform: translateX(calc(100% + 1rem)) scale(0.96);
+      transform: translateY(-0.5rem) scale(0.97);
     }
   }
 
-  @keyframes toast-exit {
-    0% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      max-height: 200px;
-      margin-bottom: 0;
-    }
-    50% {
-      opacity: 0;
-      transform: translateY(-8px) scale(0.96);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-8px) scale(0.96);
-      max-height: 0;
-      margin-bottom: -10px;
-      padding-top: 0;
-      padding-bottom: 0;
-      border-width: 0;
-    }
+  .toast-item {
+    animation: toast-in 0.25s var(--ease-out-expo);
+    transition: transform 0.15s ease-out;
   }
 
   .toast-item[data-state="closing"] {
-    animation: toast-exit 0.3s ease-in forwards;
+    animation: toast-out 0.2s ease-in forwards;
   }
 
   /* Respect reduced motion */
@@ -776,14 +753,6 @@ html[data-language="bn"] body {
   .compare-tray {
     bottom: calc(var(--mobile-sticky-footer-clearance) + 0.75rem);
   }
-
-  .chat-widget-mobile-open-offset {
-    bottom: calc(var(--mobile-sticky-footer-clearance) + 0.5rem);
-  }
-
-  .chat-widget-mobile-panel {
-    max-height: calc(100dvh - var(--mobile-sticky-footer-clearance) - 1.5rem);
-  }
 }
 
 @media (max-width: 767px) {
@@ -822,6 +791,7 @@ html[data-language="bn"] body {
 @media (prefers-color-scheme: dark) {
   .system {
     --background: 20 12% 6%;
+    --destructive: 0 85% 67%;
     --foreground: 30 16% 97%;
     --primary: 16 82% 58%;
     --primary-foreground: 20 14% 8%;

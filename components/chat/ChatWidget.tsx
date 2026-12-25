@@ -10,6 +10,8 @@ import { getAccessToken } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 import { buildWsUrl } from "@/lib/ws";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { useOverlay } from "@/components/ui/useOverlay";
 
 type ChatUser = {
   id: string;
@@ -104,6 +106,10 @@ export function ChatWidget() {
   const autoGreetingSentRef = React.useRef(false);
   const composerRef = React.useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+  const [sendFailed, setSendFailed] = React.useState(false);
+  const closeChat = React.useCallback(() => setOpen(false), []);
+  useOverlay({ isOpen: open, onClose: closeChat, panelRef });
 
   const resizeComposer = React.useCallback(() => {
     const textarea = composerRef.current;
@@ -112,7 +118,7 @@ export function ChatWidget() {
     textarea.style.height = "auto";
     const computedStyles = window.getComputedStyle(textarea);
     const lineHeight = Number.parseFloat(computedStyles.lineHeight) || 20;
-    const minHeight = 40;
+    const minHeight = 44;
     const maxHeight = Math.round(lineHeight * 5 + 20);
     const nextHeight = Math.max(minHeight, Math.min(textarea.scrollHeight, maxHeight));
 
@@ -306,6 +312,7 @@ export function ChatWidget() {
     const draftedFiles = pendingFiles;
     setInput("");
     setPendingFiles([]);
+    setSendFailed(false);
 
     try {
       let targetConversationId = conversationId;
@@ -337,10 +344,10 @@ export function ChatWidget() {
         content: contentForSend,
         files,
       });
-    } catch (error) {
+    } catch {
       setInput(draftedText);
       setPendingFiles(draftedFiles);
-      throw error;
+      setSendFailed(true);
     }
   };
 
@@ -362,14 +369,19 @@ export function ChatWidget() {
 
       {open ? (
         <>
-          <button
-            type="button"
-            className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
-            onClick={() => setOpen(false)}
-            aria-label="Close support chat"
-          />
-          <div className="chat-widget-mobile-open-offset fixed inset-x-2 bottom-2 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6">
-            <div className="chat-widget-mobile-panel flex h-[min(90dvh,43rem)] min-h-[24rem] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-xl sm:h-[44rem] sm:w-96 sm:p-4">
+          <div className="fixed inset-0 z-[90]">
+            <div className="overlay-backdrop" onClick={closeChat} aria-hidden="true" />
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Support chat"
+              tabIndex={-1}
+              className={cn(
+                "absolute inset-x-0 bottom-0 flex max-h-[88dvh] animate-sheet-in flex-col overflow-hidden rounded-t-3xl border-t border-border bg-background p-4 pb-[max(1rem,var(--safe-bottom))] text-foreground shadow-premium outline-none sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96 sm:animate-scale-in sm:rounded-3xl sm:border",
+                hasToken && "h-[43rem]"
+              )}
+            >
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <div className="relative h-7 w-7 overflow-hidden rounded-full bg-muted">
@@ -393,18 +405,21 @@ export function ChatWidget() {
                 <div>
                   <p className="text-sm font-semibold leading-tight">{receiverName}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    Support chat{" "}
-                    {wsState === "open" ? " - Live" : wsState === "connecting" ? " - Connecting..." : " - Offline"}
+                    {wsState === "open"
+                      ? "Connected"
+                      : wsState === "connecting"
+                        ? "Connecting..."
+                        : "Support chat"}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/80 text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground"
-                onClick={() => setOpen(false)}
+                className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                onClick={closeChat}
                 aria-label="Close chat"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -427,16 +442,19 @@ export function ChatWidget() {
             ) : null}
 
             {!hasToken ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 bg-background/60 p-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Sign in to start a secure support chat with your account.
+              <div className="flex flex-col items-center px-2 pb-2 pt-4 text-center">
+                <p className="text-lg font-semibold tracking-tight">Chat with us</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Sign in so we can see your orders and reply to you.
                 </p>
-                <Link
-                  href="/account/login/"
-                  className="inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white"
-                >
-                  Sign in
-                </Link>
+                <div className="mt-6 flex w-full flex-col gap-2">
+                  <Button asChild className="h-12 w-full rounded-full">
+                    <Link href="/account/login/" onClick={closeChat}>Sign in</Link>
+                  </Button>
+                  <Button asChild variant="secondary" className="h-12 w-full rounded-full">
+                    <Link href="/contact/" onClick={closeChat}>Contact us without an account</Link>
+                  </Button>
+                </div>
               </div>
             ) : (
               <>
@@ -478,7 +496,7 @@ export function ChatWidget() {
                           <div
                             className={cn(
                               "max-w-[78%] rounded-2xl px-3 py-2",
-                              isMine ? "bg-primary text-white" : "bg-muted"
+                              isMine ? "bg-primary text-primary-foreground" : "bg-muted"
                             )}
                           >
                             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
@@ -496,7 +514,7 @@ export function ChatWidget() {
                                       className={cn(
                                         "flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px]",
                                         isMine
-                                          ? "border-white/25 bg-white/10 text-white hover:bg-white/15"
+                                          ? "border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground"
                                           : "border-border bg-background/70 text-foreground hover:bg-background"
                                       )}
                                     >
@@ -504,7 +522,7 @@ export function ChatWidget() {
                                         <Paperclip className="h-3 w-3 shrink-0" />
                                         <span className="truncate">{attachment.file_name || "Attachment"}</span>
                                       </span>
-                                      <span className={cn("shrink-0", isMine ? "text-white/80" : "text-muted-foreground")}>
+                                      <span className={cn("shrink-0", isMine ? "text-primary-foreground/80" : "text-muted-foreground")}>
                                         {formatFileSize(attachment.file_size)}
                                       </span>
                                     </a>
@@ -519,6 +537,11 @@ export function ChatWidget() {
                   )}
                 </div>
                 <div className="mt-3 space-y-2">
+                  {sendFailed ? (
+                    <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+                      Your message wasn&apos;t sent. It&apos;s still here, so you can try again.
+                    </p>
+                  ) : null}
                   {pendingFiles.length > 0 ? (
                     <div className="scrollbar-thin max-h-20 space-y-1 overflow-y-auto pr-1">
                       {pendingFiles.map((file, index) => (
@@ -552,7 +575,7 @@ export function ChatWidget() {
                   <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    className="flex h-10 w-10 min-h-10 min-w-10 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isSubmitting}
                     aria-label="Add files"
@@ -562,7 +585,8 @@ export function ChatWidget() {
                   <textarea
                     ref={composerRef}
                     rows={1}
-                    className="scrollbar-thin h-10 min-h-10 flex-1 resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm leading-5"
+                    className="scrollbar-thin h-11 min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-border bg-background px-3.5 py-2.5 text-base leading-6 sm:text-sm"
+                    aria-label="Message"
                     value={input}
                     onChange={(event) => setInput(event.target.value)}
                     onKeyDown={(event) => {
@@ -576,7 +600,7 @@ export function ChatWidget() {
                   />
                   <button
                     type="button"
-                    className="flex h-10 min-h-10 w-10 min-w-10 items-center justify-center rounded-lg bg-primary text-white disabled:opacity-60"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60"
                     onClick={handleSend}
                     disabled={isSubmitting}
                     aria-label="Send message"

@@ -1,30 +1,41 @@
 "use client";
 
 import * as React from "react";
-import { Card } from "@/components/ui/Card";
+import { createPortal } from "react-dom";
+import { Loader2 } from "lucide-react";
 import { useUiMessages } from "@/components/i18n/useUiMessages";
+import { useOverlay } from "@/components/ui/useOverlay";
 
+/** Blocks the page while the order is sent. It has no close button on purpose. */
 export function OrderProcessingModal({ isOpen }: { isOpen: boolean }) {
   const { t } = useUiMessages("checkout");
-  
-  if (!isOpen) return null;
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+  useOverlay({ isOpen, panelRef });
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-sm transition-all duration-300 animate-in fade-in">
-      <Card variant="bordered" className="w-full max-w-md p-8 text-center shadow-2xl animate-in zoom-in-95 duration-300">
-        <div className="mb-6 flex justify-center">
-          <div className="relative">
-            <div className="h-16 w-16 rounded-full border-4 border-primary/20" />
-            <div className="absolute top-0 h-16 w-16 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          </div>
-        </div>
-        <h2 className="text-2xl font-semibold">
+  if (!isOpen || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-5">
+      <div className="overlay-backdrop" aria-hidden="true" />
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="order-processing-title"
+        aria-describedby="order-processing-text"
+        aria-busy="true"
+        tabIndex={-1}
+        className="relative w-full max-w-sm animate-scale-in rounded-3xl border border-border bg-background px-6 py-8 text-center text-foreground shadow-premium outline-none"
+      >
+        <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" aria-hidden="true" />
+        <h2 id="order-processing-title" className="mt-5 text-xl font-semibold tracking-tight">
           {t("processing_your_order", "Processing your order")}
         </h2>
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p id="order-processing-text" className="mt-2 text-sm text-muted-foreground">
           {t("processing_order_wait", "Please wait while we finalize your order and redirect you.")}
         </p>
-      </Card>
-    </div>
+      </div>
+    </div>,
+    document.body
   );
 }

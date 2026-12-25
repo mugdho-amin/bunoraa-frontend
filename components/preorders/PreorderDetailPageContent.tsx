@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 import { FileDropzone } from "@/components/preorders/FileDropzone";
 import { usePreorderDetail, usePreorderActions } from "@/components/preorders/usePreorderData";
@@ -31,6 +32,7 @@ const getErrorMessage = (error: unknown) => error instanceof Error ? error.messa
 
 export function PreorderDetailPageContent({ preorderNumber }: { preorderNumber?: string }) {
   const { push } = useToast();
+  const confirm = useConfirm();
   const preorderQuery = usePreorderDetail(preorderNumber);
   const actions = usePreorderActions(preorderNumber);
 
@@ -68,14 +70,14 @@ export function PreorderDetailPageContent({ preorderNumber }: { preorderNumber?:
 
   const handleAcceptQuote = async (quote: PreorderQuote) => {
     if (!quote.id) return;
-    if (!window.confirm("Accept this quote and proceed to deposit?")) return;
+    if (!(await confirm({ title: "Accept this quote?", description: "The next step is paying the deposit.", confirmLabel: "Accept quote" }))) return;
     try { await actions.acceptQuote.mutateAsync(quote.id); push("Quote accepted.", "success"); }
     catch (error) { push(getErrorMessage(error), "error"); }
   };
 
   const handleRejectQuote = async (quote: PreorderQuote) => {
     if (!quote.id) return;
-    if (!window.confirm("Reject this quote?")) return;
+    if (!(await confirm({ title: "Reject this quote?", confirmLabel: "Reject quote", destructive: true }))) return;
     try { await actions.rejectQuote.mutateAsync({ quoteId: quote.id, reason: rejectReasons[quote.id] || "" }); push("Quote rejected.", "success"); }
     catch (error) { push(getErrorMessage(error), "error"); }
   };
