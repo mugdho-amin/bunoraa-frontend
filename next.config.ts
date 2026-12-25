@@ -59,6 +59,8 @@ const isProduction = process.env.NODE_ENV === "production";
 //   3. Set nonce in CSP header: script-src 'self' 'nonce-{nonce}' 'strict-dynamic'
 //   4. Pass nonce via x-nonce header and use <Script nonce={nonce}> in layout
 //   5. Pages must use dynamic rendering: export const dynamic = 'force-dynamic'
+// Meta Pixel posts events that are too long for a URL through a hidden form and
+// iframe, so www.facebook.com must be allowed in frame-src and form-action too.
 const cspHeader = `
   default-src 'self';
   script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://www.googletagmanager.com https://cdn.cloudflare.com https://connect.facebook.net;
@@ -66,10 +68,10 @@ const cspHeader = `
   img-src 'self' blob: data: https:;
   font-src 'self' data:;
   connect-src 'self' https: wss: https://accounts.google.com https://www.google-analytics.com https://connect.facebook.net https://www.facebook.com;
-  frame-src 'self' https://accounts.google.com;
+  frame-src 'self' https://accounts.google.com https://www.facebook.com;
   object-src 'none';
   base-uri 'self';
-  form-action 'self';
+  form-action 'self' https://www.facebook.com;
 `;
 
 const securityHeaders = [
