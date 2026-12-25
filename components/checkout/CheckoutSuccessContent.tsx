@@ -64,6 +64,10 @@ function SuccessContent() {
     enabled: Boolean(orderId && (hasToken || accessToken)),
   });
 
+  // Cash-on-delivery orders wait for staff, so only say "confirmed" once the order says so.
+  const orderStatus = orderQuery.data?.status;
+  const isConfirmed = Boolean(orderStatus) && orderStatus !== "pending";
+
   React.useEffect(() => {
     const order = orderQuery.data;
     if (!order?.id) return;
@@ -104,9 +108,10 @@ function SuccessContent() {
         <div className="mx-auto w-full max-w-4xl px-[var(--page-gutter)] py-16">
           <Card variant="bordered" className="space-y-6">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">{t("order_confirmed", "Order confirmed")}</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">{isConfirmed ? t("order_confirmed", "Order confirmed") : t("order_received", "Order received")}</p>
               <h1 className="text-3xl font-semibold">{t("thank_you", "Thank you for your purchase")}</h1>
-              <p className="mt-2 text-sm text-muted-foreground">{t("processing_order_now", "We're processing your order now.")}</p>
+              {isConfirmed ? <p className="mt-2 text-sm text-muted-foreground">{t("processing_order_now", "We're processing your order now.")}</p>
+              : orderStatus ? <p className="mt-2 text-sm text-muted-foreground">{t("confirm_before_sending", "We'll contact you to confirm your order before we send it.")}</p> : null}
             </div>
             {orderQuery.isLoading ? <p className="text-sm text-muted-foreground">{t("loading_order_details", "Loading order details...")}</p>
             : orderQuery.isError ? (
@@ -140,9 +145,9 @@ function SuccessContent() {
             ) : orderNumber ? (
               <div className="space-y-2 text-sm">
                 <button type="button" className="text-left text-sm text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" onClick={() => handleCopyOrderNumber(orderNumber)} title="Copy order number">Order #{orderNumber}</button>
-                <p className="text-sm text-muted-foreground">{t("email_updates", "Your order is confirmed. We'll email you with updates.")}</p>
+                <p className="text-sm text-muted-foreground">{t("order_received_simple", "We've received your order.")}</p>
               </div>
-            ) : <p className="text-sm text-muted-foreground">{t("order_confirmed_simple", "Your order is confirmed.")}</p>}
+            ) : <p className="text-sm text-muted-foreground">{t("order_received_simple", "We've received your order.")}</p>}
             <div className="flex flex-wrap gap-3">
               {orderId ? <Button asChild><Link href={accessToken ? `/orders/${orderId}/?access_token=${encodeURIComponent(accessToken)}` : "/orders/"}>{accessToken ? t("view_order_details", "View order details") : t("view_orders", "View orders")}</Link></Button> : null}
               <Button asChild variant="secondary"><Link href="/">{t("continue_shopping", "Continue shopping")}</Link></Button>
