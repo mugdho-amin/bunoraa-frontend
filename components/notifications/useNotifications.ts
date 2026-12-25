@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuthContext } from "@/components/providers/AuthProvider";
 import type { NotificationItem } from "@/lib/types";
+import { useUserActive } from "@/lib/useUserActive";
 
 const listKey = ["notifications"] as const;
 const unreadKey = ["notifications", "unread"] as const;
@@ -38,6 +39,7 @@ export function useNotifications(
 ) {
   const queryClient = useQueryClient();
   const { hasToken } = useAuthContext();
+  const userActive = useUserActive();
   const includeList = options?.includeList ?? true;
   const includeUnread = options?.includeUnread ?? true;
 
@@ -50,7 +52,7 @@ export function useNotifications(
     refetchOnReconnect: true,
     // WebSockets provide the fast path; this interval is the correctness
     // fallback for mobile sleep, corporate proxies, and a waking HF Space.
-    refetchInterval: 60_000,
+    refetchInterval: userActive ? 60_000 : false,
     refetchIntervalInBackground: false,
   });
 
@@ -61,7 +63,7 @@ export function useNotifications(
     staleTime: 60_000,
     refetchOnMount: false,
     refetchOnReconnect: true,
-    refetchInterval: 60_000,
+    refetchInterval: userActive ? 60_000 : false,
     refetchIntervalInBackground: false,
   });
 
